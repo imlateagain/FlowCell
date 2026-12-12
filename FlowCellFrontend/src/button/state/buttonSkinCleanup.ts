@@ -212,6 +212,10 @@ function lookKey(skin: JsonRecord): string {
 const GRAY_COPY_PROPERTIES = new Set([
   "--flowcell-button-color-surface", "--flowcell-button-color-text",
   "--flowcell-button-highlight-on-hover", "--flowcell-button-highlight-on-active",
+  "--flowcell-button-glow-on-hover", "--flowcell-button-hover-highlight-amount",
+  "--flowcell-button-active-highlight-amount", "--flowcell-button-hover-glow-amount",
+  "--flowcell-button-glow-idle", "--flowcell-button-idle-glow-amount",
+  "--flowcell-button-glow-on-active",
   "--flowcell-button-shade-surface-face-light", "--flowcell-button-shade-surface-face-dark",
   "--flowcell-button-shade-text-dark", "--flowcell-button-shade-text-light",
   "--flowcell-sizing-default", "--flowcell-sizing-responsive"
@@ -246,6 +250,13 @@ function grayCopyBar(
   }
   if (skin.structure !== gray.structure ||
       GRAY_STATE_SECTIONS.some((section) => squash(skin[section]) !== squash(gray[section]))) return null;
+  // A deliberately edited effect is part of the skin; keep it on assigned gray copies.
+  for (const property of ["--flowcell-button-glow-idle", "--flowcell-button-idle-glow-amount",
+    "--flowcell-button-glow-on-hover", "--flowcell-button-hover-glow-amount",
+    "--flowcell-button-glow-on-active",
+    "--flowcell-button-hover-highlight-amount", "--flowcell-button-active-highlight-amount"]) {
+    if (base.has(property) && base.get(property) !== grayBase.get(property)) return null;
+  }
   for (const property of new Set([...base.keys(), ...grayBase.keys()])) {
     if (!GRAY_COPY_PROPERTIES.has(property) && base.get(property) !== grayBase.get(property)) return null;
   }

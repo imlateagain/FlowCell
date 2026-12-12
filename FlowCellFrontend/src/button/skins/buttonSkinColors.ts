@@ -9,6 +9,13 @@ export const BUTTON_SKIN_TEXT_COLOR_VARIABLE = "--flowcell-button-text-color";
 export const BUTTON_SKIN_PROFILE_COLOR_PREFIX = "--flowcell-button-color-";
 export const BUTTON_SKIN_HIGHLIGHT_ON_HOVER_VARIABLE = "--flowcell-button-highlight-on-hover";
 export const BUTTON_SKIN_HIGHLIGHT_ON_ACTIVE_VARIABLE = "--flowcell-button-highlight-on-active";
+export const BUTTON_SKIN_GLOW_ON_HOVER_VARIABLE = "--flowcell-button-glow-on-hover";
+export const BUTTON_SKIN_GLOW_IDLE_VARIABLE = "--flowcell-button-glow-idle";
+export const BUTTON_SKIN_GLOW_ON_ACTIVE_VARIABLE = "--flowcell-button-glow-on-active";
+export const BUTTON_SKIN_HOVER_HIGHLIGHT_AMOUNT_VARIABLE = "--flowcell-button-hover-highlight-amount";
+export const BUTTON_SKIN_ACTIVE_HIGHLIGHT_AMOUNT_VARIABLE = "--flowcell-button-active-highlight-amount";
+export const BUTTON_SKIN_HOVER_GLOW_AMOUNT_VARIABLE = "--flowcell-button-hover-glow-amount";
+export const BUTTON_SKIN_IDLE_GLOW_AMOUNT_VARIABLE = "--flowcell-button-idle-glow-amount";
 export const BUTTON_SKIN_LEGACY_SURFACE_VARIABLES = ["--button-bg", "--ycb-face"] as const;
 export const BUTTON_SKIN_LEGACY_TEXT_VARIABLES = ["--button-ink", "--ycb-ink"] as const;
 export const BUTTON_HIGHLIGHT_AMOUNT_MIN = 0;
@@ -572,11 +579,14 @@ function buttonHighlightGlowColor(value: string | null, intensity: number): stri
  */
 export function buttonHighlightFilter(args: {
   idleHighlighted?: boolean;
+  idleGlowHighlighted?: boolean;
   idleHighlightColor?: string | null;
   idleHighlightAmount?: number;
   idleGlowAmount?: number;
   hoverHighlighted: boolean;
+  hoverGlowHighlighted?: boolean;
   activeHighlighted: boolean;
+  activeGlowHighlighted?: boolean;
   hoverHighlightColor: string | null;
   activeHighlightColor: string | null;
   /** @deprecated Compatibility fallback for the original combined amount. */
@@ -586,7 +596,10 @@ export function buttonHighlightFilter(args: {
   hoverGlowAmount?: number | null;
   activeGlowAmount?: number | null;
 }): string | undefined {
-  if (!args.idleHighlighted && !args.hoverHighlighted && !args.activeHighlighted) return undefined;
+  const hoverGlowHighlighted = args.hoverGlowHighlighted ?? args.hoverHighlighted;
+  const idleGlowHighlighted = args.idleGlowHighlighted ?? args.idleHighlighted;
+  const activeGlowHighlighted = args.activeGlowHighlighted ?? args.activeHighlighted;
+  if (!args.idleHighlighted && !idleGlowHighlighted && !args.hoverHighlighted && !hoverGlowHighlighted && !args.activeHighlighted && !activeGlowHighlighted) return undefined;
   const hoverHighlightIntensity = resolveButtonHighlightAmount(
     args.hoverHighlightAmount ?? args.highlightAmount
   ) / BUTTON_EFFECT_AMOUNT_REFERENCE;
@@ -600,11 +613,11 @@ export function buttonHighlightFilter(args: {
     args.activeGlowAmount ?? args.highlightAmount
   ) / BUTTON_EFFECT_AMOUNT_REFERENCE;
   const filters: string[] = [];
-  if (args.idleHighlighted && !args.hoverHighlighted && !args.activeHighlighted) {
+  if ((args.idleHighlighted || idleGlowHighlighted) && !args.hoverHighlighted && !hoverGlowHighlighted && !args.activeHighlighted && !activeGlowHighlighted) {
     const highlight = resolveButtonHighlightAmount(args.idleHighlightAmount ?? 0) / BUTTON_EFFECT_AMOUNT_REFERENCE;
     const glow = resolveButtonGlowAmount(args.idleGlowAmount ?? 0) / BUTTON_EFFECT_AMOUNT_REFERENCE;
-    if (highlight > 0) filters.push(`brightness(${highlightFilterNumber(1 + 0.35 * highlight)})`);
-    if (glow > 0) filters.push(
+    if (args.idleHighlighted && highlight > 0) filters.push(`brightness(${highlightFilterNumber(1 + 0.35 * highlight)})`);
+    if (idleGlowHighlighted && glow > 0) filters.push(
       `drop-shadow(0 0 ${highlightFilterNumber(2 + 14 * glow)}px ${buttonHighlightGlowColor(args.idleHighlightColor ?? null, glow)})`
     );
   }
@@ -614,13 +627,13 @@ export function buttonHighlightFilter(args: {
   if (args.hoverHighlighted && hoverHighlightIntensity > 0) {
     filters.push(`brightness(${highlightFilterNumber(1 + 0.35 * hoverHighlightIntensity)})`);
   }
-  if (args.activeHighlighted && activeGlowIntensity > 0) {
+  if (activeGlowHighlighted && activeGlowIntensity > 0) {
     const activeGlowRadius = highlightFilterNumber(2 + 14 * activeGlowIntensity);
     filters.push(
       `drop-shadow(0 0 ${activeGlowRadius}px ${buttonHighlightGlowColor(args.activeHighlightColor, activeGlowIntensity)})`
     );
   }
-  if (args.hoverHighlighted && hoverGlowIntensity > 0) {
+  if (hoverGlowHighlighted && hoverGlowIntensity > 0) {
     const hoverGlowRadius = highlightFilterNumber(2 + 14 * hoverGlowIntensity);
     filters.push(
       `drop-shadow(0 0 ${hoverGlowRadius}px ${buttonHighlightGlowColor(args.hoverHighlightColor, hoverGlowIntensity)})`
@@ -1091,6 +1104,55 @@ export function setButtonSkinHighlightOnActive(
   enabled: boolean
 ): ButtonSkinSectionSource {
   return setButtonSkinHighlightFlag(source, BUTTON_SKIN_HIGHLIGHT_ON_ACTIVE_VARIABLE, enabled);
+}
+
+export function readButtonSkinGlowOnHover(source: { base: string }): boolean | null {
+  return readButtonSkinHighlightFlag(source, BUTTON_SKIN_GLOW_ON_HOVER_VARIABLE);
+}
+
+export function setButtonSkinGlowOnHover(source: ButtonSkinSectionSource, enabled: boolean): ButtonSkinSectionSource {
+  return setButtonSkinHighlightFlag(source, BUTTON_SKIN_GLOW_ON_HOVER_VARIABLE, enabled);
+}
+
+export function readButtonSkinGlowIdle(source: { base: string }): boolean | null {
+  return readButtonSkinHighlightFlag(source, BUTTON_SKIN_GLOW_IDLE_VARIABLE);
+}
+
+export function setButtonSkinGlowIdle(source: ButtonSkinSectionSource, enabled: boolean): ButtonSkinSectionSource {
+  return setButtonSkinHighlightFlag(source, BUTTON_SKIN_GLOW_IDLE_VARIABLE, enabled);
+}
+
+export function readButtonSkinGlowOnActive(source: { base: string }): boolean | null {
+  return readButtonSkinHighlightFlag(source, BUTTON_SKIN_GLOW_ON_ACTIVE_VARIABLE);
+}
+
+export function setButtonSkinGlowOnActive(source: ButtonSkinSectionSource, enabled: boolean): ButtonSkinSectionSource {
+  return setButtonSkinHighlightFlag(source, BUTTON_SKIN_GLOW_ON_ACTIVE_VARIABLE, enabled);
+}
+
+export function readButtonSkinEffectAmount(source: { base: string }, variable: string): number | null {
+  const ranges = cssValueRanges(source.base).filter((candidate) => candidate.property === variable);
+  const range = ranges[ranges.length - 1];
+  if (!range) return null;
+  const raw = source.base.slice(range.start, range.end).trim();
+  if (!/^\d+$/.test(raw)) return null;
+  const amount = Number(raw);
+  return variable === BUTTON_SKIN_HOVER_GLOW_AMOUNT_VARIABLE || variable === BUTTON_SKIN_IDLE_GLOW_AMOUNT_VARIABLE
+    ? normalizeButtonGlowAmount(amount) : normalizeButtonHighlightAmount(amount);
+}
+
+export function setButtonSkinEffectAmount(
+  source: ButtonSkinSectionSource, variable: string, amount: number
+): ButtonSkinSectionSource {
+  const normalized = variable === BUTTON_SKIN_HOVER_GLOW_AMOUNT_VARIABLE || variable === BUTTON_SKIN_IDLE_GLOW_AMOUNT_VARIABLE
+    ? normalizeButtonGlowAmount(amount) : normalizeButtonHighlightAmount(amount);
+  if (normalized === null) return source;
+  const matches = cssValueRanges(source.base).filter((candidate) => candidate.property === variable)
+    .sort((left, right) => right.start - left.start);
+  if (matches.length === 0) return { ...source, base: `${variable}:${normalized};${source.base}` };
+  let base = source.base;
+  for (const match of matches) base = `${base.slice(0, match.start)}${normalized}${base.slice(match.end)}`;
+  return { ...source, base };
 }
 
 function readButtonSkinHighlightFlag(

@@ -18,7 +18,7 @@ import {
   ensureMainPageSkinDefaults
 } from "./buttonDefaults.js";
 import { MAIN_KEY_BUTTON_SKIN_ID } from "../skins/mainKeyButtonSkin.js";
-import { DEFAULT_BUTTON_SKIN, enableDefaultGrayHoverHighlightOnce, getDefaultButtonSize } from "../skins/defaultButtonSkin.js";
+import { DEFAULT_BUTTON_SKIN, enableDefaultGrayHoverGlowOnce, enableDefaultGrayHoverHighlightOnce, getDefaultButtonSize } from "../skins/defaultButtonSkin.js";
 import {
   buttonSpacingPixelsFromMillimeters,
   buttonRectsOverlap,
@@ -328,6 +328,9 @@ async function bootstrapButtonStateDocumentInner(): Promise<ButtonStateBootstrap
     document = await saveButtonStateDocument(withDefaultMainLook(document), document.revision);
   }
   if (enableDefaultGrayHoverHighlightOnce(document.skins[DEFAULT_BUTTON_SKIN.id])) {
+    document = await saveButtonStateDocument(document, document.revision);
+  }
+  if (enableDefaultGrayHoverGlowOnce(document.skins[DEFAULT_BUTTON_SKIN.id])) {
     document = await saveButtonStateDocument(document, document.revision);
   }
   if (repairLegacyAlignmentToolSet(document)) {

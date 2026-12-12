@@ -29,6 +29,9 @@ import {
   BUTTON_GLOW_AMOUNT_MAX,
   BUTTON_HIGHLIGHT_AMOUNT_MAX,
   BUTTON_HIGHLIGHT_AMOUNT_MIN,
+  BUTTON_SKIN_ACTIVE_HIGHLIGHT_AMOUNT_VARIABLE,
+  BUTTON_SKIN_HOVER_GLOW_AMOUNT_VARIABLE,
+  BUTTON_SKIN_HOVER_HIGHLIGHT_AMOUNT_VARIABLE,
   DEFAULT_BUTTON_HIGHLIGHT_AMOUNT,
   buttonSkinColorOpacityPercent,
   buttonSkinColorWithOpacity,
@@ -37,6 +40,11 @@ import {
   normalizeButtonGlowAmount,
   normalizeButtonHighlightAmount,
   normalizeButtonSkinColor,
+  readButtonSkinEffectAmount,
+  readButtonSkinGlowOnActive,
+  readButtonSkinGlowOnHover,
+  readButtonSkinHighlightOnHover,
+  readButtonSkinHighlightOnActive,
   resolveButtonGlowAmount,
   resolveButtonHighlightAmount
 } from "../../button/skins/buttonSkinColors.js";
@@ -221,7 +229,16 @@ function scopedEffectAmountSummary(
 ): { value: number; mixed: boolean } {
   const values = placements.map((placement) => {
     const override = document ? resolveProgramPopoutThemeOverride(document, placement.id) : undefined;
-    const value = override?.[field] ?? override?.highlightAmount;
+    const skin = document ? activePlacementSkin(document, placement) : null;
+    const variable = field === "hoverGlowAmount" ? BUTTON_SKIN_HOVER_GLOW_AMOUNT_VARIABLE
+      : field === "hoverHighlightAmount" ? BUTTON_SKIN_HOVER_HIGHLIGHT_AMOUNT_VARIABLE
+      : field === "activeHighlightAmount" ? BUTTON_SKIN_ACTIVE_HIGHLIGHT_AMOUNT_VARIABLE : null;
+    const enabled = skin ? (field === "hoverGlowAmount" ? readButtonSkinGlowOnHover(skin)
+      : field === "activeGlowAmount" ? readButtonSkinGlowOnActive(skin)
+      : field === "hoverHighlightAmount" ? readButtonSkinHighlightOnHover(skin)
+      : readButtonSkinHighlightOnActive(skin)) : null;
+    const value = override?.[field] ?? override?.highlightAmount ??
+      (enabled === false ? 0 : skin && variable ? readButtonSkinEffectAmount(skin, variable) : null);
     return field === "hoverGlowAmount" || field === "activeGlowAmount"
       ? resolveButtonGlowAmount(value)
       : resolveButtonHighlightAmount(value);

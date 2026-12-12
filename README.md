@@ -4,24 +4,18 @@
 
 FlowCell is a desktop app to fire scripts with buttons, macros, and hotkeys without digging through menus or using tiny buttons.
 
-Its a small control deck that only stays on top of its respective program.
+It's a small control deck that only stays on top of its respective program.
 
 ## Download Here
 
-```text
-https://github.com/Keyslah/FlowCell/releases/latest
-```
+[Download the latest FlowCell release](https://github.com/imlateagain/FlowCell/releases/latest).
 
-Download `flowcellwindowsinstaller.zip`, run setup, then launch FlowCell from the
-Start Menu. Optional program ZIPs extract into `%APPDATA%\FlowCell\local`.
-Follow [SETUP.md](SETUP.md) for Add Program and the optional Update Git Scripts Button.
-
-
+Download `Windows.FlowCell.installer.zip` and follow [SETUP.md](SETUP.md).
 ## What It Is
 
-FlowCell has a React, TypeScript, and Vite frontend in [FlowCellFrontend](FlowCellFrontend/) running inside Tauri. 
+FlowCell has a React, TypeScript, and Vite frontend in [FlowCellFrontend](FlowCellFrontend/) running inside Tauri.
 
-The backend lives mainly in [flowcellbackend](flowcellbackend/): the PowerShell command host, AutoHotkey hotkey, launch helpers, logs, layouts, and local runtime state. Shared program payloads live under [Programs](Programs/). Private local script backups and installed panel records are mutable local state and are excluded from release packages.
+The backend lives mainly in [flowcellbackend](flowcellbackend/): the PowerShell command host, AutoHotkey hotkey, launch helpers, logs, layouts, and local runtime state.
 
 Requires [AutoHotkey V2](https://www.autohotkey.com/download/ahk-v2.exe). AutoHotkey is inside the generated release.
 

@@ -9,6 +9,9 @@ import type {
 import {
   BUTTON_GLOW_AMOUNT_MAX,
   BUTTON_HIGHLIGHT_AMOUNT_MAX,
+  BUTTON_SKIN_ACTIVE_HIGHLIGHT_AMOUNT_VARIABLE,
+  BUTTON_SKIN_HOVER_GLOW_AMOUNT_VARIABLE,
+  BUTTON_SKIN_HOVER_HIGHLIGHT_AMOUNT_VARIABLE,
   buttonSkinOpaqueColor,
   collectButtonSkinProfileColors,
   normalizeButtonGlowAmount,
@@ -16,6 +19,9 @@ import {
   normalizeButtonSkinColor,
   readButtonSkinHighlightOnActive,
   readButtonSkinHighlightOnHover,
+  readButtonSkinGlowOnHover,
+  readButtonSkinGlowOnActive,
+  readButtonSkinEffectAmount,
   readButtonSkinTextColor,
   resolveButtonGlowAmount,
   resolveButtonHighlightAmount
@@ -280,14 +286,14 @@ export function captureProgramPopoutThemeSettings(
     return [{
       colors: surfaceColor ? [surfaceColor] : skinSurface.color ? [skinSurface.color] : skinSurface.materialColors,
       textColor: normalizedColor(override?.colors.text ?? profileText ?? readButtonSkinTextColor(skin)) ?? "#FFFFFF",
-      hoverEnabled: override?.hoverEnabled ?? readButtonSkinHighlightOnHover(skin) ?? placement.highlightOnHover,
+      hoverEnabled: override?.hoverEnabled ?? ((readButtonSkinHighlightOnHover(skin) ?? placement.highlightOnHover) || (readButtonSkinGlowOnHover(skin) ?? false)),
       activeEnabled: override?.activeEnabled ?? readButtonSkinHighlightOnActive(skin) ?? false,
       hoverColor: normalizedColor(override?.hoverColor) ?? "#FFFFFFCC",
       activeColor: normalizedColor(override?.activeColor) ?? "#FFFFFFCC",
-      hoverHighlightAmount: resolveButtonHighlightAmount(override?.hoverHighlightAmount ?? override?.highlightAmount),
-      activeHighlightAmount: resolveButtonHighlightAmount(override?.activeHighlightAmount ?? override?.highlightAmount),
-      hoverGlowAmount: resolveButtonGlowAmount(override?.hoverGlowAmount ?? override?.highlightAmount),
-      activeGlowAmount: resolveButtonGlowAmount(override?.activeGlowAmount ?? override?.highlightAmount)
+      hoverHighlightAmount: resolveButtonHighlightAmount(override?.hoverHighlightAmount ?? override?.highlightAmount ?? ((readButtonSkinHighlightOnHover(skin) ?? placement.highlightOnHover) ? readButtonSkinEffectAmount(skin, BUTTON_SKIN_HOVER_HIGHLIGHT_AMOUNT_VARIABLE) : 0)),
+      activeHighlightAmount: resolveButtonHighlightAmount(override?.activeHighlightAmount ?? override?.highlightAmount ?? readButtonSkinEffectAmount(skin, BUTTON_SKIN_ACTIVE_HIGHLIGHT_AMOUNT_VARIABLE)),
+      hoverGlowAmount: resolveButtonGlowAmount(override?.hoverGlowAmount ?? override?.highlightAmount ?? ((readButtonSkinGlowOnHover(skin) ?? readButtonSkinHighlightOnHover(skin) ?? placement.highlightOnHover) ? readButtonSkinEffectAmount(skin, BUTTON_SKIN_HOVER_GLOW_AMOUNT_VARIABLE) : 0)),
+      activeGlowAmount: resolveButtonGlowAmount(override?.activeGlowAmount ?? override?.highlightAmount ?? (readButtonSkinGlowOnActive(skin) === false ? 0 : null))
     }];
   });
   const fallbackSkin = document.skins[document.settings.defaultSkinId];

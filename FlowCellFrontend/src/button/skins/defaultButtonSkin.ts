@@ -19,12 +19,28 @@ export const DEFAULT_BUTTON_SKIN: ButtonSkin = {
   "error": "",
   "metadata": {
     "bundled": true,
-    "defaultGrayHoverHighlightV1": true
+    "defaultGrayHoverHighlightV1": true,
+    "defaultGrayHoverGlowV1": true,
+    "defaultGrayHoverGlowV2": true
   },
   "compileCache": null
 };
 
-DEFAULT_BUTTON_SKIN.base = `${sizingPreset}\n${DEFAULT_BUTTON_SKIN.base}`;
+DEFAULT_BUTTON_SKIN.base = `${sizingPreset}\n--flowcell-button-glow-on-active:0;--flowcell-button-glow-idle:1;--flowcell-button-idle-glow-amount:10;--flowcell-button-glow-on-hover:1;--flowcell-button-hover-glow-amount:10;--flowcell-button-hover-highlight-amount:75;${DEFAULT_BUTTON_SKIN.base}`;
+
+/** Give existing Default Gray skins the new hover glow once, preserving later edits. */
+export function enableDefaultGrayHoverGlowOnce(skin: ButtonSkin | undefined): boolean {
+  if (!skin || skin.metadata.defaultGrayHoverGlowV2 === true) return false;
+  if (!/--flowcell-button-glow-on-hover\s*:/.test(skin.base)) {
+    skin.base = `--flowcell-button-glow-on-active:0;--flowcell-button-glow-idle:1;--flowcell-button-idle-glow-amount:10;--flowcell-button-glow-on-hover:1;--flowcell-button-hover-glow-amount:10;${skin.base}`;
+  } else if (skin.metadata.defaultGrayHoverGlowV1 === true) {
+    skin.base = skin.base.replace(/--flowcell-button-idle-glow-amount:5;/, "--flowcell-button-idle-glow-amount:10;")
+      .replace(/--flowcell-button-hover-glow-amount:5;/, "--flowcell-button-hover-glow-amount:10;");
+  }
+  skin.metadata = { ...skin.metadata, defaultGrayHoverGlowV1: true, defaultGrayHoverGlowV2: true };
+  skin.compileCache = null;
+  return true;
+}
 
 /** Upgrade the built-in saved skin once, without overriding later user edits. */
 export function enableDefaultGrayHoverHighlightOnce(skin: ButtonSkin | undefined): boolean {

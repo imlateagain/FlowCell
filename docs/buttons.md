@@ -621,11 +621,18 @@ technique cannot make the selector appear to do nothing.
 skin. It defaults off when a skin does not declare it; Default Gray defaults on. It records an explicit
 `--flowcell-button-highlight-on-hover: 1|0` declaration in Base, so Assign Skin,
 Assign Skin to Selection, Assign Skin to Panel, Save skin, and Save as new skin carry the choice. The host
-uses it for the host-owned brightness-and-glow highlight while the real authored shape is hovered;
+uses it for the host-owned brightness lift while the real authored shape is hovered;
 it does not change `[data-core]` measurement or hit testing. An explicit skin value
 wins over the older placement field, which remains runtime/settings compatibility
 data for skins saved before this option became skin-owned. A legacy Universal Theme
 Editor placement override, when explicitly set, takes precedence over both.
+
+The Skin Editor also provides separate `Glow` (idle) and `Glow on hover` checkboxes.
+Each glow and highlight checkbox has a percentage slider; the settings travel with the skin.
+Default Gray uses 75% hover highlight and 10% for each glow. Existing skins without a
+separate hover-glow declaration retain their prior coupled hover behavior. A complete new
+skin pasted without effect declarations starts with the effect checkboxes off. Explicit
+Theme settings take precedence over the skin settings.
 
 `Highlight when active` sits directly below it and is the same kind of skin-owned
 host option, recorded as `--flowcell-button-highlight-on-active: 1|0` in Base and

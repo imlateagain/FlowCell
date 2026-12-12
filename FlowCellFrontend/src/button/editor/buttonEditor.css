@@ -909,6 +909,16 @@
   margin: 0;
 }
 
+.button-skin-effect-row {
+  display: grid;
+  grid-template-columns: minmax(145px, auto) minmax(70px, 1fr) 42px;
+  align-items: center;
+  gap: 8px;
+}
+
+.button-skin-effect-row input[type="range"] { width: 100%; }
+.button-skin-effect-row output { text-align: right; }
+
 .button-cycle-toggle-note,
 .button-behavior-preview-caption {
   display: block;

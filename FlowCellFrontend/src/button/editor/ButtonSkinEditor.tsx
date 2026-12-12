@@ -32,16 +32,31 @@ import { withButtonSkinFamily } from "../skins/buttonSkinFamily";
 import { readButtonSkinSizing, resolveButtonSkinSizingMode } from "../skins/buttonSkinSizing";
 import { BUTTON_TEXT_GLOW_DEFAULT_CURVE, buttonSkinHasTextGlowTarget } from "../skins/buttonTextGlow";
 import {
+  BUTTON_GLOW_AMOUNT_MAX,
+  BUTTON_HIGHLIGHT_AMOUNT_MAX,
+  BUTTON_SKIN_ACTIVE_HIGHLIGHT_AMOUNT_VARIABLE,
+  BUTTON_SKIN_HOVER_GLOW_AMOUNT_VARIABLE,
+  BUTTON_SKIN_HOVER_HIGHLIGHT_AMOUNT_VARIABLE,
+  BUTTON_SKIN_IDLE_GLOW_AMOUNT_VARIABLE,
+  DEFAULT_BUTTON_HIGHLIGHT_AMOUNT,
   buttonSkinColorWithPreservedAlpha,
   buttonSkinOpaqueColor,
   buttonSkinPickerColor,
   collectButtonSkinProfileColors,
   normalizeButtonSkinColor,
+  readButtonSkinEffectAmount,
+  readButtonSkinGlowOnHover,
+  readButtonSkinGlowIdle,
+  readButtonSkinGlowOnActive,
   readButtonSkinHighlightOnActive,
   readButtonSkinHighlightOnHover,
   readButtonSkinTextColor,
   setButtonSkinHighlightOnActive,
   setButtonSkinHighlightOnHover,
+  setButtonSkinEffectAmount,
+  setButtonSkinGlowOnHover,
+  setButtonSkinGlowIdle,
+  setButtonSkinGlowOnActive,
   setButtonSkinProfileColor,
   setButtonSkinTextColor
 } from "../skins/buttonSkinColors";
@@ -633,6 +648,8 @@ export function ButtonSkinEditor({
   const explicitWorkingSkinHighlightOnHover = readButtonSkinHighlightOnHover(workingSkin);
   const workingSkinHighlightOnHover = explicitWorkingSkinHighlightOnHover ?? placement.highlightOnHover;
   const workingSkinHighlightOnActive = readButtonSkinHighlightOnActive(workingSkin) ?? false;
+  const workingSkinGlowOnHover = readButtonSkinGlowOnHover(workingSkin) ?? workingSkinHighlightOnHover;
+  const workingSkinGlowIdle = readButtonSkinGlowIdle(workingSkin) ?? false;
 
   const workingSkinForPersistence = (): ButtonSkin => cloneButtonDocument(
     explicitWorkingSkinHighlightOnHover === null
@@ -788,7 +805,14 @@ export function ButtonSkinEditor({
       return;
     }
     try {
-      const sections = applyNamedButtonSkinSections(skinSections(workingSkin), parsed);
+      let sections = applyNamedButtonSkinSections(skinSections(workingSkin), parsed);
+      if (parsed.presentSections.includes("structure") && parsed.presentSections.includes("base")) {
+        if (readButtonSkinHighlightOnHover(sections) === null) sections = setButtonSkinHighlightOnHover(sections, false);
+        if (readButtonSkinHighlightOnActive(sections) === null) sections = setButtonSkinHighlightOnActive(sections, false);
+        if (readButtonSkinGlowOnHover(sections) === null) sections = setButtonSkinGlowOnHover(sections, false);
+        if (readButtonSkinGlowIdle(sections) === null) sections = setButtonSkinGlowIdle(sections, false);
+        if (readButtonSkinGlowOnActive(sections) === null) sections = setButtonSkinGlowOnActive(sections, false);
+      }
       const next = withSections(workingSkin, sections);
       setWorkingSkin(next);
       resetWorkingSizingMode(next);
@@ -1148,40 +1172,74 @@ export function ButtonSkinEditor({
             </p>
           ) : null}
         </div>
-        <label
-          className="button-hover-highlight-toggle"
-          title="Brighten every Button using this skin by 15% while hovered. Assign Skin to Panel carries this setting to the whole panel."
-        >
+        <div className="button-skin-effect-row">
+        <label className="button-hover-highlight-toggle">
+          <input type="checkbox" checked={workingSkinGlowIdle} disabled={busy}
+            onChange={(event) => applyWorkingColorSections(setButtonSkinGlowIdle(skinSections(workingSkin), event.currentTarget.checked))} />
+          <span>Glow</span>
+        </label>
+        <input type="range" aria-label="Glow amount" min={0} max={BUTTON_GLOW_AMOUNT_MAX}
+          value={readButtonSkinEffectAmount(workingSkin, BUTTON_SKIN_IDLE_GLOW_AMOUNT_VARIABLE) ?? DEFAULT_BUTTON_HIGHLIGHT_AMOUNT}
+          disabled={busy} onChange={(event) => applyWorkingColorSections(setButtonSkinEffectAmount(skinSections(workingSkin), BUTTON_SKIN_IDLE_GLOW_AMOUNT_VARIABLE, Number(event.currentTarget.value)))} />
+        <output>{readButtonSkinEffectAmount(workingSkin, BUTTON_SKIN_IDLE_GLOW_AMOUNT_VARIABLE) ?? DEFAULT_BUTTON_HIGHLIGHT_AMOUNT}%</output>
+        </div>
+        <div className="button-skin-effect-row">
+        <label className="button-hover-highlight-toggle">
           <input
             type="checkbox"
             checked={workingSkinHighlightOnHover}
             disabled={busy}
             onChange={(event) => {
+              const sections = skinSections(workingSkin);
+              const independent = readButtonSkinGlowOnHover(sections) === null
+                ? setButtonSkinGlowOnHover(sections, workingSkinGlowOnHover) : sections;
               applyWorkingColorSections(setButtonSkinHighlightOnHover(
-                skinSections(workingSkin),
+                independent,
                 event.currentTarget.checked
               ));
             }}
           />
           <span>Highlight on hover</span>
         </label>
-        <label
-          className="button-hover-highlight-toggle"
-          title="Brighten every Button using this skin by 30% while it is the active choice, such as a selected Tool Set operation or a selected Main Page Button. Hover brightening still stacks on top."
-        >
+        <input type="range" aria-label="Highlight on hover amount" min={0} max={BUTTON_HIGHLIGHT_AMOUNT_MAX}
+          value={readButtonSkinEffectAmount(workingSkin, BUTTON_SKIN_HOVER_HIGHLIGHT_AMOUNT_VARIABLE) ?? DEFAULT_BUTTON_HIGHLIGHT_AMOUNT}
+          disabled={busy} onChange={(event) => applyWorkingColorSections(setButtonSkinEffectAmount(skinSections(workingSkin), BUTTON_SKIN_HOVER_HIGHLIGHT_AMOUNT_VARIABLE, Number(event.currentTarget.value)))} />
+        <output>{readButtonSkinEffectAmount(workingSkin, BUTTON_SKIN_HOVER_HIGHLIGHT_AMOUNT_VARIABLE) ?? DEFAULT_BUTTON_HIGHLIGHT_AMOUNT}%</output>
+        </div>
+        <div className="button-skin-effect-row">
+        <label className="button-hover-highlight-toggle">
+          <input type="checkbox" checked={workingSkinGlowOnHover} disabled={busy}
+            onChange={(event) => applyWorkingColorSections(setButtonSkinGlowOnHover(skinSections(workingSkin), event.currentTarget.checked))} />
+          <span>Glow on hover</span>
+        </label>
+        <input type="range" aria-label="Glow on hover amount" min={0} max={BUTTON_GLOW_AMOUNT_MAX}
+          value={readButtonSkinEffectAmount(workingSkin, BUTTON_SKIN_HOVER_GLOW_AMOUNT_VARIABLE) ?? DEFAULT_BUTTON_HIGHLIGHT_AMOUNT}
+          disabled={busy} onChange={(event) => applyWorkingColorSections(setButtonSkinEffectAmount(skinSections(workingSkin), BUTTON_SKIN_HOVER_GLOW_AMOUNT_VARIABLE, Number(event.currentTarget.value)))} />
+        <output>{readButtonSkinEffectAmount(workingSkin, BUTTON_SKIN_HOVER_GLOW_AMOUNT_VARIABLE) ?? DEFAULT_BUTTON_HIGHLIGHT_AMOUNT}%</output>
+        </div>
+        <div className="button-skin-effect-row">
+        <label className="button-hover-highlight-toggle">
           <input
             type="checkbox"
             checked={workingSkinHighlightOnActive}
             disabled={busy}
             onChange={(event) => {
+              const sections = skinSections(workingSkin);
+              const independent = readButtonSkinGlowOnActive(sections) === null
+                ? setButtonSkinGlowOnActive(sections, workingSkinHighlightOnActive) : sections;
               applyWorkingColorSections(setButtonSkinHighlightOnActive(
-                skinSections(workingSkin),
+                independent,
                 event.currentTarget.checked
               ));
             }}
           />
           <span>Highlight when active</span>
         </label>
+        <input type="range" aria-label="Highlight when active amount" min={0} max={BUTTON_HIGHLIGHT_AMOUNT_MAX}
+          value={readButtonSkinEffectAmount(workingSkin, BUTTON_SKIN_ACTIVE_HIGHLIGHT_AMOUNT_VARIABLE) ?? DEFAULT_BUTTON_HIGHLIGHT_AMOUNT}
+          disabled={busy} onChange={(event) => applyWorkingColorSections(setButtonSkinEffectAmount(skinSections(workingSkin), BUTTON_SKIN_ACTIVE_HIGHLIGHT_AMOUNT_VARIABLE, Number(event.currentTarget.value)))} />
+        <output>{readButtonSkinEffectAmount(workingSkin, BUTTON_SKIN_ACTIVE_HIGHLIGHT_AMOUNT_VARIABLE) ?? DEFAULT_BUTTON_HIGHLIGHT_AMOUNT}%</output>
+        </div>
       </details>
       <div className="button-skin-editor__toolbar">
         <button

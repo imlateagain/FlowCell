@@ -7,6 +7,7 @@ import {
 } from "./.compiled-button-system/button/state/buttonDefaults.js";
 import {
   DEFAULT_BUTTON_SKIN,
+  enableDefaultGrayHoverGlowOnce,
   enableDefaultGrayHoverHighlightOnce,
   LEGACY_DEFAULT_BUTTON_SKIN_STRUCTURE
 } from "./.compiled-button-system/button/skins/defaultButtonSkin.js";
@@ -2206,6 +2207,39 @@ test("Default Gray enables hover highlight once and preserves later user choices
   assert.equal(readButtonSkinHighlightOnHover(saved), false);
 });
 
+test("Default Gray glow migration preserves subsequent choices", () => {
+  const saved = structuredClone(DEFAULT_BUTTON_SKIN);
+  delete saved.metadata.defaultGrayHoverGlowV1;
+  delete saved.metadata.defaultGrayHoverGlowV2;
+  saved.base = saved.base.replace(/--flowcell-button-glow-on-active:0;|--flowcell-button-glow-idle:1;|--flowcell-button-idle-glow-amount:10;|--flowcell-button-glow-on-hover:1;|--flowcell-button-hover-glow-amount:10;/g, "");
+  assert.equal(enableDefaultGrayHoverGlowOnce(saved), true);
+  assert.match(saved.base, /--flowcell-button-idle-glow-amount:10;/);
+  assert.match(saved.base, /--flowcell-button-hover-glow-amount:10;/);
+  saved.base = saved.base.replace("--flowcell-button-glow-on-hover:1;", "--flowcell-button-glow-on-hover:0;");
+  assert.equal(enableDefaultGrayHoverGlowOnce(saved), false);
+  assert.match(saved.base, /--flowcell-button-glow-on-hover:0;/);
+  const intermediate = structuredClone(DEFAULT_BUTTON_SKIN);
+  delete intermediate.metadata.defaultGrayHoverGlowV2;
+  intermediate.base = intermediate.base.replace("--flowcell-button-idle-glow-amount:10;", "--flowcell-button-idle-glow-amount:5;")
+    .replace("--flowcell-button-hover-glow-amount:10;", "--flowcell-button-hover-glow-amount:5;");
+  assert.equal(enableDefaultGrayHoverGlowOnce(intermediate), true);
+  assert.match(intermediate.base, /--flowcell-button-idle-glow-amount:10;/);
+  assert.match(intermediate.base, /--flowcell-button-hover-glow-amount:10;/);
+  assert.equal(enableDefaultGrayHoverGlowOnce(intermediate), false);
+});
+
+test("brightness and glow can be enabled independently", () => {
+  const state = { hoverHighlighted: true, hoverGlowHighlighted: false, activeHighlighted: false,
+    activeGlowHighlighted: false, hoverHighlightColor: null, activeHighlightColor: null };
+  assert.match(buttonHighlightFilter(state), /^brightness\(/);
+  assert.doesNotMatch(buttonHighlightFilter(state), /drop-shadow/);
+  const glow = buttonHighlightFilter({ ...state, hoverHighlighted: false, hoverGlowHighlighted: true, hoverGlowAmount: 5 });
+  assert.match(glow, /^drop-shadow\(0 0 2\.7px /);
+  assert.doesNotMatch(glow, /brightness/);
+  const idle = buttonHighlightFilter({ ...state, hoverHighlighted: false, idleGlowHighlighted: true, idleGlowAmount: 5 });
+  assert.match(idle, /^drop-shadow\(0 0 2\.7px /);
+});
+
 test("skin hover highlight is an explicit portable Base setting", () => {
   const source = {
     ...createEmptyButtonSkinSections(),
@@ -2754,7 +2788,8 @@ test("skin hover highlight follows the visual latch with a legacy placement fall
   assert.match(buttonHost, /rawHovered=\{hovered\}/);
   assert.doesNotMatch(buttonHost, /rawHovered=\{resolvedAppearance\.flags\.hovered\}/);
   assert.match(skinRenderer, /readButtonSkinHighlightOnHover\(skin\)/);
-  assert.match(skinRenderer, /hoverHighlighted: \(themeOverride\?\.hoverEnabled \?\? skinHighlightOnHover \?\? highlightOnHover\) && rawHovered/);
+  assert.match(skinRenderer, /hoverHighlighted: \(themeOverride\?\.hoverEnabled \?\?/);
+  assert.match(skinRenderer, /hoverGlowHighlighted: \(themeOverride\?\.hoverEnabled \?\?/);
   assert.match(skinRenderer, /hoverHighlightAmount: resolveButtonHighlightAmount\(\s*themeOverride\?\.hoverHighlightAmount \?\? themeOverride\?\.highlightAmount/);
   assert.match(skinRenderer, /activeHighlightAmount: resolveButtonHighlightAmount\(\s*themeOverride\?\.activeHighlightAmount \?\? themeOverride\?\.highlightAmount/);
   assert.match(skinRenderer, /hoverGlowAmount: resolveButtonGlowAmount\(\s*themeOverride\?\.hoverGlowAmount \?\? themeOverride\?\.highlightAmount/);
@@ -2914,10 +2949,11 @@ test("skin active highlight is skin-owned, run-mode only, and stacks under hover
   // The active lift is skin-owned only; it has no placement-field fallback.
   assert.match(buttonHost, /activeHighlight=\{mode === "run" && selected\}/);
   assert.match(skinRenderer, /readButtonSkinHighlightOnActive\(skin\)/);
-  assert.match(skinRenderer, /activeHighlighted: \(themeOverride\?\.activeEnabled \?\? skinHighlightOnActive \?\? false\) && activeHighlight/);
+  assert.match(skinRenderer, /activeHighlighted: \(themeOverride\?\.activeEnabled \?\?/);
+  assert.match(skinRenderer, /activeGlowHighlighted: \(themeOverride\?\.activeEnabled \?\?/);
   assert.match(skinColors, /if \(args\.activeHighlighted && activeHighlightIntensity > 0\) \{\s*filters\.push\(`brightness/);
   // Both lifts belong to the latched visual snapshot, not to raw render state.
-  assert.match(skinRenderer, /snapshot\.activeHighlighted,\r?\n\s*snapshot\.hoverHighlightColor,\r?\n\s*snapshot\.activeHighlightColor,\r?\n\s*snapshot\.hoverHighlightAmount,\r?\n\s*snapshot\.activeHighlightAmount,\r?\n\s*snapshot\.hoverGlowAmount,\r?\n\s*snapshot\.activeGlowAmount,\r?\n\s*snapshot\.samplingState\.hovered/);
+  assert.match(skinRenderer, /snapshot\.activeHighlighted,\r?\n\s*snapshot\.activeGlowHighlighted,\r?\n\s*snapshot\.hoverHighlightColor,\r?\n\s*snapshot\.activeHighlightColor,\r?\n\s*snapshot\.hoverHighlightAmount,\r?\n\s*snapshot\.activeHighlightAmount,\r?\n\s*snapshot\.hoverGlowAmount,\r?\n\s*snapshot\.activeGlowAmount,\r?\n\s*snapshot\.samplingState\.hovered/);
 });
 
 test("Play tracking arms only after the latched Play presentation is applied", () => {

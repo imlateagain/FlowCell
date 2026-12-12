@@ -54,12 +54,20 @@ import {
 } from "./buttonTextGlow";
 import { applyButtonSymbolBar, type ButtonSymbolBar } from "./buttonSymbolBar";
 import {
+  BUTTON_SKIN_ACTIVE_HIGHLIGHT_AMOUNT_VARIABLE,
+  BUTTON_SKIN_HOVER_GLOW_AMOUNT_VARIABLE,
+  BUTTON_SKIN_HOVER_HIGHLIGHT_AMOUNT_VARIABLE,
+  BUTTON_SKIN_IDLE_GLOW_AMOUNT_VARIABLE,
   applyButtonSkinSurfaceThemeFallback,
   buttonHighlightFilter,
   buttonSkinSurfaceThemeMode,
   buttonSkinThemeColorVariables,
   buttonSkinTextThemeVariable,
   normalizeButtonSkinColor,
+  readButtonSkinEffectAmount,
+  readButtonSkinGlowOnHover,
+  readButtonSkinGlowIdle,
+  readButtonSkinGlowOnActive,
   readButtonSkinHighlightOnActive,
   readButtonSkinHighlightOnHover,
   resolveButtonGlowAmount,
@@ -156,11 +164,14 @@ interface ButtonVisualRenderSnapshot {
   disabled: boolean;
   error: boolean;
   idleHighlighted: boolean;
+  idleGlowHighlighted: boolean;
   idleHighlightColor: string | null;
   idleHighlightAmount: number;
   idleGlowAmount: number;
   hoverHighlighted: boolean;
+  hoverGlowHighlighted: boolean;
   activeHighlighted: boolean;
+  activeGlowHighlighted: boolean;
   hoverHighlightColor: string | null;
   activeHighlightColor: string | null;
   hoverHighlightAmount: number;
@@ -210,11 +221,14 @@ function buttonVisualSnapshotIntent(
       snapshot.error,
       snapshot.textGlowLit,
       snapshot.idleHighlighted,
+      snapshot.idleGlowHighlighted,
       snapshot.idleHighlightColor,
       snapshot.idleHighlightAmount,
       snapshot.idleGlowAmount,
       snapshot.hoverHighlighted,
+      snapshot.hoverGlowHighlighted,
       snapshot.activeHighlighted,
+      snapshot.activeGlowHighlighted,
       snapshot.hoverHighlightColor,
       snapshot.activeHighlightColor,
       snapshot.hoverHighlightAmount,
@@ -1197,6 +1211,7 @@ export function ButtonSkinRenderer({
     () => readButtonSkinHighlightOnHover(skin),
     [skin.base]
   );
+  const skinGlowOnHover = readButtonSkinGlowOnHover(skin);
   const skinHighlightOnActive = useMemo(
     () => readButtonSkinHighlightOnActive(skin),
     [skin.base]
@@ -1259,11 +1274,15 @@ export function ButtonSkinRenderer({
     error,
     idleHighlighted: themeOverride?.idleEnabled === true && !rawHovered && !activeHighlight &&
       !hovered && !pressed && !held && !play && !release && !disabled && !error,
+    idleGlowHighlighted: (themeOverride?.idleEnabled ?? (themeOverride?.idleGlowAmount != null ? true : readButtonSkinGlowIdle(skin) ?? false)) && !rawHovered && !activeHighlight &&
+      !hovered && !pressed && !held && !play && !release && !disabled && !error,
     idleHighlightColor: normalizeButtonSkinColor(themeOverride?.idleColor ?? "#FFFFFFCC"),
     idleHighlightAmount: resolveButtonHighlightAmount(themeOverride?.idleHighlightAmount ?? 0),
-    idleGlowAmount: resolveButtonGlowAmount(themeOverride?.idleGlowAmount ?? 0),
-    hoverHighlighted: (themeOverride?.hoverEnabled ?? skinHighlightOnHover ?? highlightOnHover) && rawHovered,
-    activeHighlighted: (themeOverride?.activeEnabled ?? skinHighlightOnActive ?? false) && activeHighlight,
+    idleGlowAmount: resolveButtonGlowAmount(themeOverride?.idleGlowAmount ?? readButtonSkinEffectAmount(skin, BUTTON_SKIN_IDLE_GLOW_AMOUNT_VARIABLE) ?? 0),
+    hoverHighlighted: (themeOverride?.hoverEnabled ?? (themeOverride?.hoverHighlightAmount != null || themeOverride?.highlightAmount != null ? true : skinHighlightOnHover ?? highlightOnHover)) && rawHovered,
+    hoverGlowHighlighted: (themeOverride?.hoverEnabled ?? (themeOverride?.hoverGlowAmount != null || themeOverride?.highlightAmount != null ? true : skinGlowOnHover ?? skinHighlightOnHover ?? highlightOnHover)) && rawHovered,
+    activeHighlighted: (themeOverride?.activeEnabled ?? (themeOverride?.activeHighlightAmount != null || themeOverride?.highlightAmount != null ? true : skinHighlightOnActive ?? false)) && activeHighlight,
+    activeGlowHighlighted: (themeOverride?.activeEnabled ?? (themeOverride?.activeGlowAmount != null || themeOverride?.highlightAmount != null ? true : readButtonSkinGlowOnActive(skin) ?? skinHighlightOnActive ?? false)) && activeHighlight,
     hoverHighlightColor: themeOverride?.hoverColor
       ? normalizeButtonSkinColor(themeOverride.hoverColor)
       : null,
@@ -1271,13 +1290,13 @@ export function ButtonSkinRenderer({
       ? normalizeButtonSkinColor(themeOverride.activeColor)
       : null,
     hoverHighlightAmount: resolveButtonHighlightAmount(
-      themeOverride?.hoverHighlightAmount ?? themeOverride?.highlightAmount
+      themeOverride?.hoverHighlightAmount ?? themeOverride?.highlightAmount ?? readButtonSkinEffectAmount(skin, BUTTON_SKIN_HOVER_HIGHLIGHT_AMOUNT_VARIABLE)
     ),
     activeHighlightAmount: resolveButtonHighlightAmount(
-      themeOverride?.activeHighlightAmount ?? themeOverride?.highlightAmount
+      themeOverride?.activeHighlightAmount ?? themeOverride?.highlightAmount ?? readButtonSkinEffectAmount(skin, BUTTON_SKIN_ACTIVE_HIGHLIGHT_AMOUNT_VARIABLE)
     ),
     hoverGlowAmount: resolveButtonGlowAmount(
-      themeOverride?.hoverGlowAmount ?? themeOverride?.highlightAmount
+      themeOverride?.hoverGlowAmount ?? themeOverride?.highlightAmount ?? readButtonSkinEffectAmount(skin, BUTTON_SKIN_HOVER_GLOW_AMOUNT_VARIABLE)
     ),
     activeGlowAmount: resolveButtonGlowAmount(
       themeOverride?.activeGlowAmount ?? themeOverride?.highlightAmount
