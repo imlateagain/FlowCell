@@ -13,6 +13,8 @@ import {
   getDefaultButtonSize
 } from "../skins/defaultButtonSkin.js";
 import { isBundledMainPageKeySkin } from "../skins/mainKeyButtonSkin.js";
+import { buttonSpacingPixelsFromMillimeters } from "../geometry/buttonGeometry.js";
+import type { ButtonFanExpansionDirection } from "../fan/buttonFanDirection.js";
 import {
   findPanelOwnerButton,
   resolvePanelOwnerMainPlacement
@@ -231,6 +233,77 @@ export function expandedButtonPopoutPlacementIds(
     return [...surface.placementIds];
   }
   return surface.placementIds.filter((placementId) => placementId !== ownerPlacement.id);
+}
+
+/**
+ * Main's quick Fan deploys a Tool Set as a Fan, never as a Pop: its owner stays
+ * visible as the anchor (the same owner the collapsed window already shows),
+ * the children open toward the panel's Fan direction, and the Fan hover-open /
+ * click-pin rules apply. Only the owner moves; the Tool Set's own Buttons,
+ * fields, and surface keep their authored arrangement. Mutates a draft copy.
+ */
+export function deployToolSetPopoutAsFan(
+  document: ButtonStateDocument,
+  unitId: string,
+  direction: ButtonFanExpansionDirection
+): void {
+  const unit = document.popoutUnits[unitId];
+  const surface = unit ? document.surfaces[unit.surfaceId] : undefined;
+  if (unit?.kind !== "tool-set" || !surface) {
+    throw new Error("The selected Tool Set has no Pop-out to deploy as a Fan.");
+  }
+  let owner = resolveSavedOwnerPlacement(document, unit);
+  if (!owner) {
+    const created = createButtonPopoutOwnerPlacement(
+      document, unit, unit.ownerButtonId, createStableButtonId("placement-popout-owner")
+    );
+    owner = {
+      ...created.placement,
+      zIndex: Math.max(
+        -1,
+        ...surface.placementIds.map((placementId) => document.placements[placementId]?.zIndex ?? -1)
+      ) + 1
+    };
+    document.placements[owner.id] = owner;
+    if (created.themeOverride) {
+      document.themeOverrides ??= {};
+      document.themeOverrides[owner.id] = created.themeOverride;
+    }
+    surface.placementIds.push(owner.id);
+    unit.ownerPlacementId = owner.id;
+  }
+  const content = unionRects([
+    ...unit.childPlacementIds.flatMap((placementId) => {
+      const placement = document.placements[placementId];
+      return placement?.surfaceId === unit.surfaceId ? [placementRect(placement)] : [];
+    }),
+    ...unit.fields.filter((field) => !field.hidden)
+      .map((field) => ({ x: field.x, y: field.y, width: field.width, height: field.height }))
+  ]);
+  if (content) {
+    // The owner is the Fan's exempt anchor, so it may sit outside the surface.
+    const gap = buttonSpacingPixelsFromMillimeters(document.settings.buttonSpacingMm);
+    owner = {
+      ...owner,
+      x: direction === "right" ? content.x - gap - owner.width
+        : direction === "left" ? content.x + content.width + gap
+          : content.x,
+      y: direction === "bottom" ? content.y - gap - owner.height
+        : direction === "top" ? content.y + content.height + gap
+          : content.y
+    };
+    document.placements[owner.id] = owner;
+  }
+  unit.interactionMode = "fan";
+  unit.openRule = "hover";
+  unit.closeRule = "hover-out";
+  unit.pinnedDefault = false;
+  unit.windowFitMode = "hitbox";
+  unit.desktopBoundsFitMode = "hitbox";
+  unit.desktopBoundsEnvelope = unionRects([...(content ? [content] : []), placementRect(owner)])!;
+  // Saved Pop bounds frame the children without their owner; reusing them
+  // would rescale the Fan, so the deployed Fan grows from the owner anchor.
+  unit.desktopBounds = null;
 }
 
 function updatePopoutEnvelope(

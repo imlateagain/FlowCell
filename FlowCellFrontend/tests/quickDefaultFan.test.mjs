@@ -4,6 +4,7 @@ import { createButtonStateDocument } from "./.compiled-button-system/button/stat
 import { buildQuickDefaultFanDocument, ensureFanSetup, ensureRegularPopout } from "./.compiled-button-system/button/state/buttonDocumentOperations.js";
 import { createButtonSourceIdentity } from "./.compiled-button-system/button/state/sourceIdentity.js";
 import { withCanonicalPanelFanMotion } from "./.compiled-button-system/button/windows/buttonWindowThemeDocument.js";
+import { expandedButtonPopoutPlacementIds } from "./.compiled-button-system/button/state/buttonPopoutInteractionOperations.js";
 
 function fixture() {
   const document = createButtonStateDocument();
@@ -100,4 +101,84 @@ test("explicit direction translates an authored Pop fan as one group without rew
     assert.equal(directed.placements[id].width, document.placements[id].width);
   }
   assert.deepEqual(document, before);
+});
+
+function addToolSet(document, { savedOwner = false } = {}) {
+  const base = document.buttons["script-0"];
+  const owner = { ...structuredClone(base), id: "tool-owner", role: "tool-set-owner", label: "Rotate",
+    sourceIdentity: createButtonSourceIdentity("Blender", "Files", "Rotate"), executionTarget: null };
+  const children = ["X", "Y"].map((label, i) => ({ ...structuredClone(base), id: `tool-child-${i}`,
+    role: "tool-set-child", label, sourceIdentity: null, executionTarget: null, toolSetParentId: owner.id }));
+  [owner, ...children].forEach(button => { document.buttons[button.id] = button; });
+  const template = document.placements[Object.values(document.popoutUnits)[0].memberPlacementIds[0]];
+  const surface = { ...structuredClone(document.surfaces[template.surfaceId]), id: "toolset-surface",
+    name: "Rotate", kind: "tool-set-popout", width: 320, height: 160, placementIds: [] };
+  document.surfaces[surface.id] = surface;
+  const childPlacements = children.map((child, i) => ({ ...structuredClone(template), id: `tool-child-placement-${i}`,
+    buttonId: child.id, surfaceId: surface.id, x: 40 + i * 90, y: 30, width: 80, height: 40 }));
+  childPlacements.forEach(placement => {
+    document.placements[placement.id] = placement;
+    surface.placementIds.push(placement.id);
+  });
+  const unit = { id: "tool", name: "Rotate", kind: "tool-set", surfaceId: surface.id, ownerButtonId: owner.id,
+    childButtonIds: children.map(child => child.id), childPlacementIds: childPlacements.map(placement => placement.id),
+    fields: [
+      { id: "angle", kind: "number", x: 40, y: 80, width: 170, height: 28, defaultValue: 15 },
+      { id: "hidden", kind: "toggle", x: 0, y: 0, width: 0, height: 0, hidden: true, defaultValue: false }
+    ],
+    canonicalBounds: { x: 0, y: 0, width: 320, height: 160 },
+    desktopBounds: { left: 500, top: 400, width: 640, height: 320 },
+    desktopBoundsFitMode: "surface", desktopBoundsEnvelope: { x: 0, y: 0, width: 320, height: 160 },
+    openRule: "toggle", closeRule: "toggle", interactionMode: "pop", ownerPlacementId: null,
+    transparency: 0, pinnedDefault: false, windowFitMode: "surface" };
+  if (savedOwner) {
+    const placement = { ...structuredClone(template), id: "saved-tool-owner", buttonId: owner.id,
+      surfaceId: surface.id, x: 400, y: 300, width: 90, height: 40 };
+    document.placements[placement.id] = placement;
+    surface.placementIds.push(placement.id);
+    unit.ownerPlacementId = placement.id;
+  }
+  document.popoutUnits[unit.id] = unit;
+  return owner;
+}
+
+test("quick Fan deploys a selected Tool Set as a Fan that keeps its owner", () => {
+  const { args } = fixture();
+  const toolOwner = addToolSet(args.document);
+  const before = structuredClone(args.document);
+  const { document, setup } = buildQuickDefaultFanDocument({ ...args, buttons: [toolOwner] });
+  assert.deepEqual(setup.selectedToolSetOwnerButtonIds, [toolOwner.id]);
+  assert.deepEqual(args.document, before, "canonical state is untouched");
+  const unit = document.popoutUnits.tool;
+  assert.equal(unit.interactionMode, "fan");
+  assert.equal(unit.openRule, "hover");
+  assert.equal(unit.closeRule, "hover-out");
+  assert.equal(unit.pinnedDefault, false);
+  assert.equal(unit.desktopBounds, null, "saved Pop bounds never rescale the deployed Fan");
+  assert.ok(unit.ownerPlacementId, "the deployed Fan has an owner placement");
+  assert.ok(expandedButtonPopoutPlacementIds(document, unit).includes(unit.ownerPlacementId),
+    "the owner remains visible while the Fan is deployed");
+  const owner = document.placements[unit.ownerPlacementId];
+  assert.equal(owner.buttonId, toolOwner.id);
+  const children = unit.childPlacementIds.map(id => document.placements[id]);
+  assert.ok(children.every(child => owner.x + owner.width <= child.x), "default direction opens to the right");
+  assert.equal(owner.y, Math.min(...children.map(child => child.y)));
+  for (const id of unit.childPlacementIds) assert.deepEqual(document.placements[id], before.placements[id]);
+  assert.deepEqual(unit.fields, before.popoutUnits.tool.fields, "Tool Set fields keep their authored arrangement");
+  assert.deepEqual(document.surfaces[unit.surfaceId].width, before.surfaces[unit.surfaceId].width);
+});
+
+test("quick Fan places a Tool Set owner by the Fan Options direction and reuses a saved owner", () => {
+  const { args, old } = fixture();
+  const toolOwner = addToolSet(args.document, { savedOwner: true });
+  args.document.buttons[old.panelOwnerButtonId].metadata.panelFanDirection = "bottom";
+  const { document } = buildQuickDefaultFanDocument({ ...args, buttons: [args.buttons[0], toolOwner] });
+  const unit = document.popoutUnits.tool;
+  assert.equal(unit.ownerPlacementId, "saved-tool-owner");
+  assert.equal(document.surfaces[unit.surfaceId].placementIds.filter(id => id === "saved-tool-owner").length, 1);
+  const owner = document.placements["saved-tool-owner"];
+  const content = [...unit.childPlacementIds.map(id => document.placements[id]), unit.fields[0]];
+  assert.ok(content.every(rect => owner.y + owner.height <= rect.y), "children deploy below the owner");
+  assert.equal(owner.x, Math.min(...content.map(rect => rect.x)));
+  assert.equal(owner.width, 90, "the saved owner keeps its size");
 });

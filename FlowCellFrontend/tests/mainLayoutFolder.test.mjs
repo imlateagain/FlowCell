@@ -244,7 +244,14 @@ test("quick Fan and selected toolsets use isolated draft sessions and retain ind
   const [one, two, excluded] = fixture.ids.slice(1, 4);
   for (const id of [one, two, excluded]) {
     fixture.document.buttons[id].role = "tool-set-owner";
-    fixture.document.popoutUnits[id] = { id, kind: "tool-set", ownerButtonId: id };
+    const surfaceId = `toolset-${id}`;
+    const child = { ...structuredClone(fixture.document.placements["main-Project"]), id: `child-${id}`,
+      surfaceId, x: 20, y: 20 };
+    fixture.document.placements[child.id] = child;
+    fixture.document.surfaces[surfaceId] = { ...structuredClone(fixture.panel), id: surfaceId,
+      kind: "tool-set-popout", placementIds: [child.id] };
+    fixture.document.popoutUnits[id] = { id, kind: "tool-set", ownerButtonId: id, surfaceId,
+      childButtonIds: [child.buttonId], childPlacementIds: [child.id], fields: [] };
   }
   const before = structuredClone(fixture.document);
   const harness = quickFanHarness(fixture, ["Project", one, two]);
@@ -253,6 +260,12 @@ test("quick Fan and selected toolsets use isolated draft sessions and retain ind
   const fan = harness.events.find(([kind]) => kind === "fan")[1];
   const pops = harness.events.filter(([kind]) => kind === "pop").map(([, args]) => args);
   assert.deepEqual(pops.map((args) => args.ownerButtonId), [one, two]);
+  for (const args of pops) {
+    const unit = harness.responders.get(args.draftSessionId)().popoutUnits[args.popoutUnitId];
+    assert.equal(args.displayMode, "collapsed");
+    assert.equal(unit.interactionMode, "fan", "a selected toolset deploys as a Fan, never a Pop that drops its owner");
+    assert.ok(harness.responders.get(args.draftSessionId)().surfaces[unit.surfaceId].placementIds.includes(unit.ownerPlacementId));
+  }
   assert.equal(new Set([fan.draftSessionId, ...pops.map((args) => args.draftSessionId)]).size, 3);
   assert.ok(pops.every((args) => args.registerInLayout === false));
   assert.deepEqual(harness.events.filter(([kind]) => kind === "close").map(([, args]) => args.ownerButtonId), [excluded]);
@@ -261,7 +274,7 @@ test("quick Fan and selected toolsets use isolated draft sessions and retain ind
   harness.bounds.get(pops[0].draftSessionId)({ kind: "popout", popoutUnitId: one, ...geometry });
   assert.deepEqual(harness.responders.get(fan.draftSessionId)().fanSetups[fan.fanSetupId].collapsedPanelOwnerBounds, geometry.bounds);
   assert.deepEqual(harness.responders.get(pops[0].draftSessionId)().popoutUnits[one].desktopBounds, geometry.bounds);
-  assert.equal(harness.responders.get(pops[1].draftSessionId)().popoutUnits[one].desktopBounds, undefined);
+  assert.equal(harness.responders.get(pops[1].draftSessionId)().popoutUnits[one].desktopBounds, null);
   const otherBranch = structuredClone(harness.responders.get(pops[1].draftSessionId)());
   harness.drafts.get(pops[1].draftSessionId)(otherBranch);
   assert.deepEqual(harness.responders.get(pops[0].draftSessionId)().popoutUnits[one].desktopBounds, geometry.bounds);

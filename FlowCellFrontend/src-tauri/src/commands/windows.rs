@@ -304,7 +304,21 @@ pub(crate) fn resolve_frontend_launcher_path() -> Option<PathBuf> {
         }
     }
 
-    candidates.into_iter().find(|candidate| candidate.is_file())
+    // Tauri copies the installer resources (these scripts and the installed marker) next
+    // to the exe while bundling. Outside an installation that copy is never the source
+    // root, so a build started straight from target/release still resolves its repo.
+    let bundled_copy = if installed_resource_root().is_none() {
+        std::env::current_exe()
+            .ok()
+            .and_then(|exe| exe.parent().map(frontend_launcher_path_from_repo_root))
+            .map(|path| normalize_path_for_compare(&path))
+    } else {
+        None
+    };
+    candidates.into_iter().find(|candidate| {
+        candidate.is_file()
+            && bundled_copy.as_deref() != Some(normalize_path_for_compare(candidate).as_str())
+    })
 }
 
 #[cfg(windows)]

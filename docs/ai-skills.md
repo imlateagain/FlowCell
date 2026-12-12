@@ -162,7 +162,7 @@ Runtime values win. Core does not interpret Blender axes, angles, solvers, color
 - Blender Tri Poly uses two number-only children without changing its immediate-action model: `50` edits the hidden apex-angle field consumed by `Angle`, and `15` edits the hidden side-count field consumed by `Create`. Keep those state-only inputs adjacent to their action Buttons; do not collapse the one-click triangle commands into a selector.
 - One stable native window per owner toggles between the exact owner footprint and exact saved expanded bounds. The Button Editor's one Pop-out choice and Fan checkbox edit that same surface: Fan mode reveals and focuses the exact freely positioned owner anchor with every child, while Pop mode hides the retained owner and shows every child.
 - Regular popouts and regular fan windows never contain tool-set children.
-- A fan setup stores tool-set owners as separate collapsed windows at exact physical anchors.
+- A fan setup stores tool-set owners as separate collapsed windows at exact physical anchors. Main's quick Fan deploys each selected Tool Set as a Fan in its draft (`deployToolSetPopoutAsFan`): the owner stays visible when expanded, Fan hover/pin rules and Fan Options style apply, and the Fan Options direction moves only the owner anchor, never the Tool Set's children, fields, or surface.
 
 ### Primary files
 

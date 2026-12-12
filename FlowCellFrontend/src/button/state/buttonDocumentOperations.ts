@@ -17,6 +17,7 @@ import { DEFAULT_BUTTON_SKIN_ID, getDefaultButtonSize } from "../skins/defaultBu
 import { applyPanelPopoutPreset } from "./buttonPanelPopoutPresets.js";
 import { resolveButtonFanStyle } from "../fan/buttonFanMotion.js";
 import { applyButtonFanDirection, resolveButtonFanExpansionDirection } from "../fan/buttonFanDirection.js";
+import { deployToolSetPopoutAsFan } from "./buttonPopoutInteractionOperations.js";
 
 export interface RemoveOwnedButtonResult {
   removedButtonIds: string[];
@@ -391,9 +392,16 @@ export function buildQuickDefaultFanDocument(args: FanSetupSelection): {
   if (style) setup.animation = { ...setup.animation, ...style.animation };
   const ownerPlacementId = document.surfaces[setup.fanSurfaceId].placementIds.find(id =>
     document.placements[id].buttonId === setup.panelOwnerButtonId)!;
+  const direction = resolveButtonFanExpansionDirection(document.buttons[setup.panelOwnerButtonId]?.metadata.panelFanDirection);
+  // Selected Tool Sets open in their own windows, deployed as Fans that keep their owner.
+  for (const ownerButtonId of setup.selectedToolSetOwnerButtonIds) {
+    const unit = Object.values(document.popoutUnits).find((candidate) =>
+      candidate.kind === "tool-set" && !candidate.templateUnitId && candidate.ownerButtonId === ownerButtonId);
+    if (unit) deployToolSetPopoutAsFan(document, unit.id, direction);
+  }
   const directed = applyButtonFanDirection(document, {
     surfaceId: setup.fanSurfaceId, ownerPlacementId, memberPlacementIds: setup.fanMemberPlacementIds
-  }, resolveButtonFanExpansionDirection(document.buttons[setup.panelOwnerButtonId]?.metadata.panelFanDirection));
+  }, direction);
   return { document: directed, setup: directed.fanSetups[setup.id] };
 }
 

@@ -161,7 +161,7 @@ test("Smart Axis packages the exact working Final Skull Live skin release", () =
   assert.equal(liveSkinKey, "skin-6-Final-Skull");
   const source = readFileSync(join(toolsetRoot, manifest.appearance.skins[liveSkinKey].file), "utf8");
   assert.equal(createHash("sha256").update(source).digest("hex"),
-    "9baec8b866fe638889cc4a64e4e670b643c466ff59eaa26bc6e5690055195c6e",
+    "c72b16eba2e239f52adb8e0e50311b978aef75ee84a67176c1be3957f51fa520",
     "all ten authored sections match the working installed Live skin");
   const skin = parseInstalledToolSetSkin(source, "Live");
   assert.match(skin.release, /--neon-horizontal-width:15px;/);

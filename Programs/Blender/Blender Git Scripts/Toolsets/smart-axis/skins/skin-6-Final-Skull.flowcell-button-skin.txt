@@ -109,6 +109,9 @@
   from { --skull-switch-color:var(--flowcell-button-shade-skull-active,#ffffff); }
   to { --skull-switch-color:var(--flowcell-button-shade-skull-inactive,#ffffff); }
 }
+@keyframes fc-final-skull-arm-shown {
+  from, to { --arm-visibility:1; }
+}
 
 === base ===
 --flowcell-button-highlight-on-hover:0;
@@ -155,23 +158,28 @@
 --neon-horizontal-width:100%;
 --neon-vertical-height:100%;
 --anim-line-arm:fc-final-skull-outline-arm 0.001s linear 0.06s 1 forwards;
---anim-state-snap:fc-final-skull-snap-active calc((200cqw - 163.33cqh) / 400cqh * 1s) steps(1,end) 0s 1 forwards;
+--anim-state-snap:fc-final-skull-snap-active calc((200cqw - 163.33cqh) / 400cqh * 1s) steps(1,end) 0s 1 forwards,fc-final-skull-arm-shown calc((200cqw - 163.33cqh) / 400cqh * 1s + 0.088325s) linear 0s 1 none;
 --anim-skull-shift:fc-final-skull-drag-right calc((100cqw - 99.33cqh) / 400cqh * 1s) linear calc((100cqw - 64cqh) / 400cqh * 1s) 1 both;
 --anim-arm-sweep:fc-final-skull-reach-on calc((100cqw - 64cqh) / 400cqh * 1s) linear 0s 1 forwards,fc-final-skull-withdraw-on 0.088325s linear calc((200cqw - 163.33cqh) / 400cqh * 1s) 1 forwards;
 --anim-arm-follow:fc-final-skull-drag-right calc((100cqw - 99.33cqh) / 400cqh * 1s) linear calc((100cqw - 64cqh) / 400cqh * 1s) 1 both;
 
 === held ===
---skull-switch-x:calc(100% - 93.33cqh);
---skull-switch-color:var(--flowcell-button-shade-skull-active,#ffffff);
+--skull-switch-x:6cqh;
+--skull-switch-color:var(--flowcell-button-shade-skull-inactive,#ffffff);
 --arm-visibility:0;
---neon-fill-width:100%;
---neon-fill-height:100%;
---neon-fill-left:0;
---neon-fill-right:0;
---neon-fill-top:0;
---neon-fill-bottom:0;
+--neon-fill-width:0%;
+--neon-fill-height:0%;
+--neon-fill-left:50%;
+--neon-fill-right:50%;
+--neon-fill-top:50%;
+--neon-fill-bottom:50%;
 --neon-horizontal-width:100%;
 --neon-vertical-height:100%;
+--anim-line-arm:fc-final-skull-outline-arm 0.001s linear 0.06s 1 forwards;
+--anim-state-snap:fc-final-skull-snap-active calc((200cqw - 163.33cqh) / 400cqh * 1s) steps(1,end) 0s 1 forwards,fc-final-skull-arm-shown calc((200cqw - 163.33cqh) / 400cqh * 1s + 0.088325s) linear 0s 1 none;
+--anim-skull-shift:fc-final-skull-drag-right calc((100cqw - 99.33cqh) / 400cqh * 1s) linear calc((100cqw - 64cqh) / 400cqh * 1s) 1 both;
+--anim-arm-sweep:fc-final-skull-reach-on calc((100cqw - 64cqh) / 400cqh * 1s) linear 0s 1 forwards,fc-final-skull-withdraw-on 0.088325s linear calc((200cqw - 163.33cqh) / 400cqh * 1s) 1 forwards;
+--anim-arm-follow:fc-final-skull-drag-right calc((100cqw - 99.33cqh) / 400cqh * 1s) linear calc((100cqw - 64cqh) / 400cqh * 1s) 1 both;
 
 === release ===
 --skull-switch-x:calc(100% - 93.33cqh);
