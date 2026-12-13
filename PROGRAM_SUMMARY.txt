@@ -1,3 +1,6 @@
+2026-12-12 FlowCell 0.1.29 installer filename
+- The prebuilt installer smoke workflow now downloads flowcellwindowsinstaller.zip, the filename in the release installation instructions. The release packaging verifier still uses its internal Windows FlowCell installer.zip name before the published copy is named.
+
 2026-12-12 FlowCell 0.1.29 release preparation
 - Prepared version 0.1.28 -> 0.1.29 for the current development changes. Snapshotted development changes, Button state, relevant themes and the installed Blender Theme files under local/backups/release-v0.1.29-20261212. Copied the repaired Green theme into the development supplied and installed theme libraries. Updated the installed Blender Theme catalog files and its manifest entry 3.1.10 -> 3.1.17; the installed owned page still requires startup synchronization and verification. Release build, installation and publication are pending.
 
