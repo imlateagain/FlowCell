@@ -1,0 +1,175 @@
+{
+    "assets":  {
+                   "static_background_path":  "static_background_path_buckets.png",
+                   "theme_image_path":  "buckets.png"
+               },
+    "format":  "flowcell-tool-package/blender-theme/v1",
+    "name":  "Jaguar",
+    "savedAt":  "1792636731",
+    "values":  {
+                   "accent_text_hex":  "#F19E4B",
+                   "control_text_hex":  "#F6F6F6",
+                   "controls_hex":  "#492246",
+                   "editor_background_hex":  "#102C3B",
+                   "grid_distance_m":  12.7,
+                   "grid_enabled":  false,
+                   "grid_far_spacing_m":  1,
+                   "grid_scale":  0.01,
+                   "grid_spacing_m":  0.001,
+                   "grid_subdivisions":  10,
+                   "header_text_hex":  "#F6F6F6",
+                   "headers_hex":  "#3B403F",
+                   "highlights_hex":  "#102C3B",
+                   "popped_button_appearance":  {
+                                                    "placements":  [
+                                                                       {
+                                                                           "buttonId":  "button-child-button-migrated-5f436401f59609f1-74-6f-67-67-6c-65-5f-6c-69-76-65-4",
+                                                                           "lockedAppearance":  {
+                                                                                                    "activeColor":  "#FFFFFFCC",
+                                                                                                    "activeEnabled":  true,
+                                                                                                    "activeGlowAmount":  41.589423660990654,
+                                                                                                    "activeHighlightAmount":  252,
+                                                                                                    "colors":  {
+                                                                                                                   "surface":  "#000000",
+                                                                                                                   "text":  "#000000"
+                                                                                                               },
+                                                                                                    "hoverColor":  "#FFFFFFCC",
+                                                                                                    "hoverEnabled":  true,
+                                                                                                    "hoverGlowAmount":  56.71285044680543,
+                                                                                                    "hoverHighlightAmount":  161,
+                                                                                                    "idleColor":  "#FFFFFFCC",
+                                                                                                    "idleEnabled":  true,
+                                                                                                    "idleGlowAmount":  31.19206774574299,
+                                                                                                    "idleHighlightAmount":  38
+                                                                                                },
+                                                                           "placementId":  "placement-button-child-button-migrated-5f436401f59609f1-74-6f-67-67-6c-65-5f-6c-69-76-65-4",
+                                                                           "sourceReference":  {
+                                                                                                   "programId":  "blender",
+                                                                                                   "sourceId":  "blender.smart-axis",
+                                                                                                   "slot":  "toggle_live",
+                                                                                                   "surfaceKind":  "tool-set-popout"
+                                                                                               }
+                                                                       }
+                                                                   ],
+                                                    "version":  1
+                                                },
+                   "popped_button_settings":  {
+                                                  "activeColor":  "#FFFFFFCC",
+                                                  "activeEnabled":  true,
+                                                  "activeGlowAmount":  44,
+                                                  "activeHighlightAmount":  252,
+                                                  "angle":  0,
+                                                  "colors":  [
+                                                                 "#51B6CD",
+                                                                 "#16404B"
+                                                             ],
+                                                  "curve":  [
+                                                                {
+                                                                    "mode":  "auto",
+                                                                    "x":  0,
+                                                                    "y":  0
+                                                                },
+                                                                {
+                                                                    "mode":  "auto",
+                                                                    "x":  1,
+                                                                    "y":  1
+                                                                }
+                                                            ],
+                                                  "glowCurve":  [
+                                                                    {
+                                                                        "mode":  "auto",
+                                                                        "x":  0,
+                                                                        "y":  1
+                                                                    },
+                                                                    {
+                                                                        "mode":  "auto",
+                                                                        "x":  0.7427,
+                                                                        "y":  0.6874
+                                                                    },
+                                                                    {
+                                                                        "mode":  "auto",
+                                                                        "x":  0.998,
+                                                                        "y":  0
+                                                                    },
+                                                                    {
+                                                                        "inX":  -0.2951,
+                                                                        "inY":  0.8198,
+                                                                        "mode":  "aligned",
+                                                                        "outX":  0,
+                                                                        "outY":  0,
+                                                                        "x":  1,
+                                                                        "y":  0
+                                                                    }
+                                                                ],
+                                                  "glowScreenTopToBottom":  true,
+                                                  "highlightScreenTopToBottom":  true,
+                                                  "hoverColor":  "#FFFFFFCC",
+                                                  "hoverEnabled":  true,
+                                                  "hoverGlowAmount":  60,
+                                                  "hoverHighlightAmount":  161,
+                                                  "idleColor":  "#FFFFFFCC",
+                                                  "idleEnabled":  true,
+                                                  "idleGlowAmount":  33,
+                                                  "idleHighlightAmount":  38,
+                                                  "scatter":  4,
+                                                  "screenTopToBottom":  true,
+                                                  "seed":  32,
+                                                  "spread":  67,
+                                                  "textAngle":  0,
+                                                  "textColor":  "#000000",
+                                                  "textColors":  [
+                                                                     "#000000",
+                                                                     "#FFFFFF"
+                                                                 ],
+                                                  "textCurve":  [
+                                                                    {
+                                                                        "inX":  0,
+                                                                        "inY":  0,
+                                                                        "mode":  "free",
+                                                                        "outX":  0.42,
+                                                                        "outY":  0,
+                                                                        "x":  0,
+                                                                        "y":  0
+                                                                    },
+                                                                    {
+                                                                        "mode":  "auto",
+                                                                        "x":  0.644,
+                                                                        "y":  0.0334
+                                                                    },
+                                                                    {
+                                                                        "mode":  "auto",
+                                                                        "x":  0.646,
+                                                                        "y":  1
+                                                                    },
+                                                                    {
+                                                                        "inX":  0,
+                                                                        "inY":  0,
+                                                                        "mode":  "free",
+                                                                        "outX":  0,
+                                                                        "outY":  0,
+                                                                        "x":  1,
+                                                                        "y":  1
+                                                                    }
+                                                                ],
+                                                  "textScreenTopToBottom":  true,
+                                                  "version":  1
+                                              },
+                   "scene_hex":  "#23434F",
+                   "tabs_hex":  "#23434F",
+                   "tabs_text_hex":  "#F6F6F6",
+                   "text_hex":  "#F6F6F6",
+                   "theme_palette_hexes":  [
+                                               "#102C3B",
+                                               "#492246",
+                                               "#23434F",
+                                               "#3B403F",
+                                               "#F6F6F6"
+                                           ],
+                   "viewport_background_hex":  "#102C3B",
+                   "viewport_gradient_enabled":  false,
+                   "viewport_gradient_hex":  "#23434F",
+                   "visual_mode":  "dark",
+                   "static_background_path":  "static_background_path_buckets.png",
+                   "theme_image_path":  "buckets.png"
+               }
+}

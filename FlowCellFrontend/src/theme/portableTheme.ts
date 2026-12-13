@@ -635,11 +635,12 @@ export function planPortableThemeImport(
   for (const dependency of theme.dependencies) {
     const candidates = descriptors.filter((entry) => document.buttons[entry.ownerButtonId] &&
       equalName(entry.programId, dependency.programId) && entry.sourceId === dependency.sourceId);
-    const compatible = candidates.filter((entry) => entry.sourceVersion === dependency.sourceVersion &&
-      entry.importKind === dependency.importKind && dependency.slots.every((slot) => entry.slots.includes(slot)));
+    // Saved appearance targets the tool identity and command slots, not the tool's implementation version.
+    const compatible = candidates.filter((entry) => entry.importKind === dependency.importKind &&
+      dependency.slots.every((slot) => entry.slots.includes(slot)));
     if (compatible.length === 1) plan.dependencyOwners[dependency.id] = compatible[0].ownerButtonId;
     else if (compatible.length > 1) plan.issues.push(`'${dependency.sourceName}' matches ${compatible.length} installed owners. Choose the intended owner before importing.`);
-    else if (candidates.length > 0) plan.issues.push(`'${dependency.sourceName}' requires version ${dependency.sourceVersion}; installed versions: ${candidates.map((entry) => entry.sourceVersion).join(", ")}.`);
+    else if (candidates.length > 0) plan.issues.push(`'${dependency.sourceName}' has no installed owner with the required tool type and command slots.`);
     else plan.missingDependencies.push(structuredClone(dependency));
   }
   for (const [id, reference] of Object.entries(theme.references)) {

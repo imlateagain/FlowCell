@@ -61,13 +61,14 @@ explanatory hover tooltip; newer controls describe their current behavior.
 ## Popped Button Colors
 
 This section manages Surface and text colors for action Buttons in currently
-open Blender Pop-out and Fan windows. Each Button has a named color row and
+open Blender Pop-out and Fan windows, including Pops and Fans drawn inside a
+grouped program window. Each Button has a named color row and
 participation checkbox. Individual color edits remain available when that
 Button is excluded from bulk gradients. Expanded regular and Tool Set Pop-outs contribute their
 rendered placements. Authored Pop-out Fans and legacy standalone Fans contribute
 the exact Fan-surface owner plus every member even while collapsed, so the owner
 and the Buttons revealed by fanning out already share the applied gradient.
-Closed or minimized windows, the separate Main/Panel occurrence of a Fan owner,
+Hidden grouped entries, closed or minimized windows, the separate Main/Panel occurrence of a Fan owner,
 Button Editor preview Fans, and other programs remain outside the scope.
 
 The action controls share one row in this exact order: `Rescan`,
@@ -105,6 +106,50 @@ file. Saved skin source, actions, membership, and geometry are not changed.
 aggregate scope on every press, so it does not store a separate page toggle
 state or expose individual Button choices.
 
+The `Active` section sits under Highlights and Glow. `Active Fill` and `Active Text` have
+the same color stops, color count, curve, Angle, Whole Layout and Reverse controls
+as Text, each with a `Use` box (picking a color ticks it), plus a `Swap`
+checkbox. Anything not used follows each Button's skin, so a theme without Active
+settings keeps its plain Active highlight (Swap is never checked by default); a dash
+in `Swap` means the skin decides. A theme saved with an older Theme version (Green
+was saved with 3.1.10) still opens and applies when its settings pass the
+installed Theme's checks.
+Once a theme uses an Active color, the skin's Swap stops and only the theme's own
+`Swap` trades the colors, so chosen colors show as chosen (the box then shows
+unchecked instead of the dash). A picked Active Fill (or, with Swap, a picked
+Active Text that becomes the fill) shows exactly as picked: Active's Highlight
+does not brighten it, while Glow and the hover lift still apply. A picked
+Active Text (or, with Swap, a picked Active Fill that becomes the text) is used
+exactly as picked, readable or not; only text that follows the skin is kept readable.
+Swap trades the fill and text that Active ends up with (the Active colors when
+used, otherwise each Button's own), so colors and Swap combine. The section's
+`Apply` sends it; its `Reset Defaults` restores Default Gray's shipped Active
+(Active Fill #ABABAB, Active Text #000000, Swap off). A page that has read no
+settings yet still starts by following the skin. Opening a theme takes Active only
+from that theme: an older theme saved without Active settings (Jaguar, Galaxy,
+Japanese_tan, Zen) opens following the skin, never with the previous theme's Active.
+Highlight and Glow on Active stay in Highlights and Glow. Unchecked Buttons freeze
+their Active colors with the rest of their look, and all saved themes load unchanged.
+
+The Highlights and Glow amounts (Enabled, Color, Highlight and Glow for Regular,
+Hover and Active) reach the Buttons as they change, through the curves shown in
+the Highlight and Glow editors: saves are coalesced so the latest value wins, one
+save runs at a time, the release sends the final value, and the page never locks.
+The Button list refreshes after the slider or picker is let go. Curve edits keep
+their own `Apply`.
+
+Button Fill, Button Text, Active, Highlights and Glow (the Regular, Hover and Active
+amounts), Highlight and Glow each have a `Reset Defaults` button. It returns
+only that section's controls on the page to Default Gray: Fill uses five
+`#E6E6E6` stops, Gradient Colors 5, Spread 100, Scatter 20 and a straight
+curve; Text uses one `#191919` color and a straight curve; the amounts use
+highlight 0/75/661 and glow 28/51/39 for Regular/Hover/Active with every state
+enabled and white `#FFFFFFCC` color; Highlight and Glow return every state
+curve to full strength and re-link their tabs. Every reset also sets Angle 0
+and Whole Layout on. Nothing reaches the Buttons until that section's `Apply`,
+except the amounts, which update the Buttons at once like every amount change;
+unchecked Buttons keep their own look. The page's first-load fill is unchanged.
+
 ## Theme Controls
 
 | Control | Behavior |
@@ -118,7 +163,7 @@ state or expose individual Button choices.
 | `Open Theme` | Previews a theme from the selected target library and validates its target, assets and requirements before Apply Theme. Supported legacy files preserve settings they do not contain. |
 | `Import Theme` | Offers compatible supplied themes and a local file/archive choice. Browsing previews does not install tools or run Blender commands. |
 | `Export Theme` | Exports the actual saved theme as one portable archive with assets, literal Button presentation, arrangements and stable tool references or bundled sources. |
-| `Previous` / `Next` | Cycles the same saved-theme library and applies each selection while respecting the popped-appearance lock. |
+| `Previous` / `Next` | Cycles the same saved-theme library and applies each selection while respecting the popped-appearance lock. The library holds Galaxy, Green, Jaguar, Japanese_tan, Zen and `Default Gray`. Default Gray carries Blender 5.2's factory theme colors (Outliner at its factory `#282828` background), no picture, the default grid and the same popped Button values as every `Reset Defaults`; opening it clears individual Button colors. Releases package a picture-free theme like Default Gray with no assets. |
 | `Dark Theme` | Selects dark visual mode without applying to Blender. |
 | `Light Theme` | Selects light visual mode without applying to Blender. |
 | `Apply` | Applies the current theme mode and color fields to Blender. |

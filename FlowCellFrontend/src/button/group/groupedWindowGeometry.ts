@@ -1,8 +1,8 @@
-import type { ButtonProgramGroupWindowEntry } from "../../lib/windowContext";
-import type { FlowCellBounds } from "../../types";
-import type { ButtonFanSetup, ButtonPlacement, ButtonPopoutUnit, ButtonRect, ButtonStateDocument } from "../types";
-import { createButtonPopoutOwnerPlacement } from "../state/buttonPopoutInteractionOperations";
-import { resolveButtonWindowEnvelope, resolveUniformSurfaceScale, unionButtonWindowRects } from "../windows/buttonWindowGeometry";
+import type { ButtonProgramGroupWindowEntry } from "../../lib/windowContext.js";
+import type { FlowCellBounds } from "../../types.js";
+import type { ButtonFanSetup, ButtonPlacement, ButtonPopoutUnit, ButtonRect, ButtonStateDocument } from "../types.js";
+import { createButtonPopoutOwnerPlacement } from "../state/buttonPopoutInteractionOperations.js";
+import { resolveButtonWindowEnvelope, resolveUniformSurfaceScale, unionButtonWindowRects } from "../windows/buttonWindowGeometry.js";
 
 export interface GroupedCanvasMetrics {
   left: number;

@@ -59,19 +59,26 @@ import {
   BUTTON_SKIN_HOVER_HIGHLIGHT_AMOUNT_VARIABLE,
   BUTTON_SKIN_IDLE_GLOW_AMOUNT_VARIABLE,
   applyButtonSkinSurfaceThemeFallback,
+  buttonHighlightBrightness,
   buttonHighlightFilter,
+  buttonSkinLiftsFillOnly,
   buttonSkinSurfaceThemeMode,
   buttonSkinThemeColorVariables,
   buttonSkinTextThemeVariable,
   normalizeButtonSkinColor,
+  readButtonSkinActiveColor,
+  readButtonSkinActiveSwap,
   readButtonSkinEffectAmount,
   readButtonSkinGlowOnHover,
   readButtonSkinGlowIdle,
   readButtonSkinGlowOnActive,
   readButtonSkinHighlightOnActive,
   readButtonSkinHighlightOnHover,
+  readButtonSkinRegularColors,
+  resolveButtonActiveSwap,
   resolveButtonGlowAmount,
-  resolveButtonHighlightAmount
+  resolveButtonHighlightAmount,
+  resolveButtonStateColors
 } from "./buttonSkinColors";
 import {
   buttonVisualMotionBlocksStateChange,
@@ -163,6 +170,8 @@ interface ButtonVisualRenderSnapshot {
   release: boolean;
   disabled: boolean;
   error: boolean;
+  /** The Button is Active (selected), whether or not its highlight is enabled. */
+  active: boolean;
   idleHighlighted: boolean;
   idleGlowHighlighted: boolean;
   idleHighlightColor: string | null;
@@ -220,6 +229,7 @@ function buttonVisualSnapshotIntent(
       snapshot.disabled,
       snapshot.error,
       snapshot.textGlowLit,
+      snapshot.active,
       snapshot.idleHighlighted,
       snapshot.idleGlowHighlighted,
       snapshot.idleHighlightColor,
@@ -1226,6 +1236,14 @@ export function ButtonSkinRenderer({
   );
   const themeSurfaceColor = normalizeButtonSkinColor(themeOverride?.colors.surface ?? "");
   const themeTextColor = normalizeButtonSkinColor(themeOverride?.colors.text ?? "");
+  // Active colors, Swap and the fill-only lift need the skin's own fill and text.
+  const skinStateColors = useMemo(() => ({
+    regular: readButtonSkinRegularColors(skin),
+    activeSurface: readButtonSkinActiveColor(skin, "surface"),
+    activeText: readButtonSkinActiveColor(skin, "text"),
+    activeSwap: readButtonSkinActiveSwap(skin),
+    liftsFillOnly: buttonSkinLiftsFillOnly(skin)
+  }), [skin]);
   const renderedSkin = useMemo(
     () => surfaceThemeMode !== "tint" || !themeSurfaceColor
       ? skin
@@ -1272,6 +1290,7 @@ export function ButtonSkinRenderer({
     release,
     disabled,
     error,
+    active: activeHighlight,
     idleHighlighted: themeOverride?.idleEnabled === true && !rawHovered && !activeHighlight &&
       !hovered && !pressed && !held && !play && !release && !disabled && !error,
     idleGlowHighlighted: (themeOverride?.idleEnabled ?? (themeOverride?.idleGlowAmount != null ? true : readButtonSkinGlowIdle(skin) ?? false)) && !rawHovered && !activeHighlight &&
@@ -1439,6 +1458,39 @@ export function ButtonSkinRenderer({
 
   const renderedVisual = appliedVisualPresentation.intent.value;
   const renderedLabel = renderedVisual.label;
+  // Active colors, Swap and the guarded fill-only lift resolve from the committed
+  // look. Skins themed by recompiling (tint) keep their Regular colors.
+  const activeSurfaceColor = themeOverride?.activeColors?.surface ?? skinStateColors.activeSurface;
+  const activeTextColor = themeOverride?.activeColors?.text ?? skinStateColors.activeText;
+  const activeSwap = resolveButtonActiveSwap(
+    themeOverride?.activeSwap,
+    Boolean(themeOverride?.activeColors?.surface || themeOverride?.activeColors?.text),
+    skinStateColors.activeSwap
+  );
+  // An Active Button whose theme and skin use no Active colors and no Swap keeps exactly the
+  // plain whole-Button highlight it always had (the filter below); only Active colors or Swap
+  // switch it to the colored, readable fill-only path.
+  const plainActive = renderedVisual.active && !(activeSurfaceColor || activeTextColor || activeSwap);
+  // A picked Active fill shows as picked: Active's highlight does not brighten it (hover still does).
+  const activeFillPicked = renderedVisual.active && Boolean(activeSwap ? activeTextColor : activeSurfaceColor);
+  const stateLift = !plainActive && skinStateColors.liftsFillOnly
+    ? buttonHighlightBrightness(renderedVisual, { activeLift: !activeFillPicked })
+    : 1;
+  const stateColors = surfaceThemeMode !== "tint" && !plainActive && (renderedVisual.active || stateLift > 1)
+    ? resolveButtonStateColors({
+        surface: themeSurfaceColor ?? skinStateColors.regular.surface ?? "",
+        text: themeTextColor ?? skinStateColors.regular.text,
+        active: renderedVisual.active,
+        activeSurface: activeSurfaceColor,
+        activeText: activeTextColor,
+        activeSwap,
+        brightness: stateLift
+      })
+    : null;
+  const stateThemeColors = stateColors
+    ? { ...themeOverride?.colors, surface: stateColors.surface, ...(stateColors.text ? { text: stateColors.text } : {}) }
+    : themeOverride?.colors;
+  const stateTextColor = normalizeButtonSkinColor(stateThemeColors?.text ?? "");
   const visualStateRef = useRef<ButtonVisualState>(renderedVisual.samplingState);
   visualStateRef.current = renderedVisual.samplingState;
 
@@ -1581,12 +1633,12 @@ export function ButtonSkinRenderer({
       if (layer) unmountButtonTextGlow(layer);
     };
     // Follows every skin mount above; a Theme Text change reaches the paint it reads.
-  }, [textGlowEnabled, compiled?.skinId, compiled?.sourceFingerprint, hasMeasurementConsumer, themeTextColor]);
+  }, [textGlowEnabled, compiled?.skinId, compiled?.sourceFingerprint, hasMeasurementConsumer, stateTextColor]);
 
   useLayoutEffect(() => {
     // After every skin mount, like the text glow above: the bar sits beside the freshly mounted label.
     applyButtonSymbolBar(mountedRef.current?.labelNode ?? null, symbolBar);
-  }, [symbolBar, compiled?.skinId, compiled?.sourceFingerprint, hasMeasurementConsumer, themeTextColor]);
+  }, [symbolBar, compiled?.skinId, compiled?.sourceFingerprint, hasMeasurementConsumer, stateTextColor]);
 
   useLayoutEffect(() => {
     const layer = mountedRef.current?.textGlow;
@@ -1808,9 +1860,10 @@ export function ButtonSkinRenderer({
     verticalAlign: "top",
     overflow: "visible",
     pointerEvents: "none",
-    filter: buttonHighlightFilter(renderedVisual),
+    // A fill-only lift is already in the fill color; the filter keeps only glow.
+    filter: buttonHighlightFilter(renderedVisual, { brightness: !(stateColors && skinStateColors.liftsFillOnly) }),
     ...(textGlow ? buttonTextGlowHostStyle(renderedVisual.textGlowLit) : {}),
-    ...buttonSkinThemeColorVariables(skin, themeOverride?.colors),
+    ...buttonSkinThemeColorVariables(skin, stateThemeColors),
     ...(typeof width === "number" ? { width: `${width}px` } : {}),
     ...(typeof height === "number" ? { height: `${height}px` } : {}),
     ...(typeof width === "number" ? { "--button-core-width": `${width}px` } : {}),
@@ -1821,7 +1874,7 @@ export function ButtonSkinRenderer({
     <span
       ref={hostRef}
       data-button-skin-host="true"
-      data-button-theme-text={themeTextColor && !textThemeVariable ? "true" : "false"}
+      data-button-theme-text={stateTextColor && (themeTextColor || stateColors) && !textThemeVariable ? "true" : "false"}
       data-button-theme-surface-fallback={surfaceThemeMode === "tint" && themeSurfaceColor ? "true" : "false"}
       style={style}
     />

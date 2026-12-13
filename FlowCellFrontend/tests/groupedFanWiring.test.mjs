@@ -237,6 +237,8 @@ test("a Pop-out Fan also finishes opening before hover-out can close it", () => 
   assert.equal(pop.motionPhase, "opening");
   const sequence = pop.motionSequence;
   pop.onHoverEnd();
+  // Native hover dispatches the Button leave before publishing the new hovered entry.
+  h.hoverNative(null);
   h.runTimers();
   pop = h.render().p;
   assert.equal(pop.motionPhase, "opening");

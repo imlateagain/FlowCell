@@ -61,6 +61,7 @@
     "src/button/state/installedToolFields.ts",
     "src/button/state/installedButtonLayoutValidation.ts",
     "src/button/windows/buttonWindowGeometry.ts",
+    "src/button/group/groupedWindowGeometry.ts",
     "src/button/windows/buttonWindowThemeDocument.ts",
     "src/button/windows/programPopoutThemeScreenRange.ts",
     "src/button/windows/nativeHoverShapes.ts",

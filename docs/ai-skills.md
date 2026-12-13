@@ -339,7 +339,11 @@ active` checkbox writes `--flowcell-button-highlight-on-active: 1|0` the same wa
 and applies the stronger active form to the latched selected state — a Tool Set child matching
 its authored field choice, or a selected Main Page Button — rather than to hover.
 It has no placement fallback, hover stacks on top of it, and edit-mode selection
-never triggers it. Theme overrides may add independent hover and active highlight
+never triggers it. Active colors and Swap are separate Base declarations
+(`--flowcell-button-active-surface`, `--flowcell-button-active-text`,
+`--flowcell-button-active-swap: 1|0`); keep them out of the
+`--flowcell-button-color-*` profile prefix. On one-color skins the host lifts only
+the fill color and guards text contrast (see buttons.md). Theme overrides may add independent hover and active highlight
 colors as host drop-shadows without changing skin source.
 
 Universal Theme Editor changes are placement-owned bulk appearance overrides. FlowCell

@@ -75,8 +75,32 @@
       curveKey: "textCurve",
       screenKey: "textScreenTopToBottom",
       ariaPrefix: "Text "
+    },
+    // Active colors are optional: an unused channel follows each Button's skin.
+    activeFill: {
+      title: "Active Fill",
+      colorsKey: "activeFillColors",
+      angleKey: "activeFillAngle",
+      curveKey: "activeFillCurve",
+      screenKey: "activeFillScreenTopToBottom",
+      setKey: "activeFillSet",
+      ariaPrefix: "Active Fill "
+    },
+    activeText: {
+      title: "Active Text",
+      colorsKey: "activeTextColors",
+      angleKey: "activeTextAngle",
+      curveKey: "activeTextCurve",
+      screenKey: "activeTextScreenTopToBottom",
+      setKey: "activeTextSet",
+      ariaPrefix: "Active Text "
     }
   };
+  const ACTIVE_CHANNELS = ["activeFill", "activeText"];
+  const ACTIVE_SETTING_KEYS = [...ACTIVE_CHANNELS.flatMap((channel) => {
+    const { colorsKey, angleKey, curveKey, screenKey } = GRADIENT_CHANNELS[channel];
+    return [colorsKey, angleKey, curveKey, screenKey];
+  }), "activeSwap"];
 
   const model = {
     fields: Object.fromEntries(fieldDefinitions.map((field) => [field.id, cloneValue(field.defaultValue)])),
@@ -112,6 +136,7 @@
       textAngle: 0,
       textCurve: linearCurve(),
       textScreenTopToBottom: true,
+      ...defaultActiveValues(),
       highlightCurve: fullStrengthCurve(),
       activeHighlightCurve: fullStrengthCurve(),
       highlightAngle: 0,
@@ -158,7 +183,7 @@
   const pendingButtonParticipation = new Map();
   let buttonThemeBucketsNode = null;
   // Curve-editor selection and live redraw hooks are view state, never persisted.
-  const curveSelection = { fill: -1, text: -1, highlight: -1, glow: -1 };
+  const curveSelection = { fill: -1, text: -1, activeFill: -1, activeText: -1, highlight: -1, glow: -1 };
   const gradientRedraws = new Map();
 
   function cloneValue(value) {
@@ -188,6 +213,51 @@
 
   function fullStrengthCurve() {
     return [{ x: 0, y: 1, mode: "auto" }, { x: 1, y: 1, mode: "auto" }];
+  }
+
+  // Unset Active colors and Swap follow each Button's skin (Default Gray swaps).
+  // The staged colors start as Default Gray swapped, ready for the first Use.
+  function defaultActiveValues() {
+    return {
+      activeFillSet: false, activeFillColors: ["#191919"], activeFillAngle: 0, activeFillCurve: linearCurve(),
+      activeFillScreenTopToBottom: true,
+      activeTextSet: false, activeTextColors: ["#E6E6E6"], activeTextAngle: 0, activeTextCurve: linearCurve(),
+      activeTextScreenTopToBottom: true,
+      activeSwap: null
+    };
+  }
+
+  // Default Gray's shipped Active look, restored by the Active section's Reset Defaults.
+  // A page that has not read any settings yet still starts by following the skin.
+  function defaultGrayActiveValues() {
+    return {
+      ...defaultActiveValues(),
+      activeFillSet: true, activeFillColors: ["#ABABAB"],
+      activeTextSet: true, activeTextColors: ["#000000"],
+      activeSwap: false
+    };
+  }
+
+  // Default Gray's skin values and the Popped Button Colors editor's original
+  // layout controls form the baseline each section's Reset Defaults restores.
+  // The first-load config and saved themes stay untouched.
+  function defaultPoppedButtonValues() {
+    const gray = "#E6E6E6";
+    return {
+      topColor: gray, bottomColor: gray, gradientColors: Array(5).fill(gray), gradientColorCount: 5,
+      spread: 100, scatter: 20, seed: 1, screenTopToBottom: true,
+      angle: 0, curve: linearCurve(),
+      textColor: "#191919", textColors: ["#191919"], textAngle: 0, textCurve: linearCurve(),
+      textScreenTopToBottom: true,
+      ...defaultGrayActiveValues(),
+      highlightCurve: fullStrengthCurve(), activeHighlightCurve: fullStrengthCurve(),
+      highlightAngle: 0, highlightScreenTopToBottom: true,
+      glowCurve: fullStrengthCurve(), activeGlowCurve: fullStrengthCurve(), hoverGlowCurve: fullStrengthCurve(),
+      glowAngle: 0, glowScreenTopToBottom: true,
+      idleEnabled: true, idleColor: "#FFFFFFCC", idleHighlightAmount: 0, idleGlowAmount: 28,
+      hoverEnabled: true, hoverColor: "#FFFFFFCC", hoverHighlightAmount: 75, hoverGlowAmount: 51,
+      activeEnabled: true, activeColor: "#FFFFFFCC", activeHighlightAmount: 661, activeGlowAmount: 39
+    };
   }
 
   function inUnitRange(value, minimum, maximum) {
@@ -941,6 +1011,31 @@
       if (typeof settings[key] !== "boolean") return null;
       result[key] = settings[key];
     }
+    // Active keys are optional; every one left out follows each Button's skin.
+    for (const channel of ACTIVE_CHANNELS) {
+      const { colorsKey, angleKey, curveKey, screenKey } = GRADIENT_CHANNELS[channel];
+      if (settings[colorsKey] === undefined) continue;
+      const colors = orderedButtonThemeGradientColors(settings[colorsKey]);
+      if (!colors.length || colors.length !== settings[colorsKey]?.length) return null;
+      result[colorsKey] = colors;
+      if (settings[angleKey] !== undefined) {
+        if (!inUnitRange(settings[angleKey], -360, 360)) return null;
+        result[angleKey] = settings[angleKey];
+      }
+      if (settings[curveKey] !== undefined) {
+        const curve = normalizeCurve(settings[curveKey]);
+        if (!curve) return null;
+        result[curveKey] = curve;
+      }
+      if (settings[screenKey] !== undefined) {
+        if (typeof settings[screenKey] !== "boolean") return null;
+        result[screenKey] = settings[screenKey];
+      }
+    }
+    if (settings.activeSwap !== undefined) {
+      if (typeof settings.activeSwap !== "boolean") return null;
+      result.activeSwap = settings.activeSwap;
+    }
     return result;
   }
 
@@ -993,9 +1088,63 @@
       model.buttonTheme.textAngle = normalizeAngle(settings.textAngle ?? 0);
       model.buttonTheme.textCurve = settings.textCurve ? cloneValue(settings.textCurve) : linearCurve();
       model.buttonTheme.textScreenTopToBottom = settings.textScreenTopToBottom === true;
+      adoptActiveSettings(settings);
     }
     schedulePersistence();
     return settings;
+  }
+
+  // A channel the settings leave out is shown unused, keeping its staged colors.
+  function adoptActiveSettings(settings) {
+    for (const channel of ACTIVE_CHANNELS) {
+      const { colorsKey, angleKey, curveKey, screenKey, setKey } = GRADIENT_CHANNELS[channel];
+      model.buttonTheme[setKey] = Boolean(settings[colorsKey]);
+      if (!settings[colorsKey]) continue;
+      model.buttonTheme[colorsKey] = [...settings[colorsKey]];
+      model.buttonTheme[angleKey] = normalizeAngle(settings[angleKey] ?? 0);
+      model.buttonTheme[curveKey] = settings[curveKey] ? cloneValue(settings[curveKey]) : linearCurve();
+      model.buttonTheme[screenKey] = settings[screenKey] !== false;
+    }
+    model.buttonTheme.activeSwap = typeof settings.activeSwap === "boolean" ? settings.activeSwap : null;
+  }
+
+  function buttonThemeActiveSettings() {
+    const result = {};
+    for (const channel of ACTIVE_CHANNELS) {
+      const { colorsKey, angleKey, curveKey, screenKey, setKey } = GRADIENT_CHANNELS[channel];
+      if (!model.buttonTheme[setKey]) continue;
+      Object.assign(result, {
+        [colorsKey]: [...model.buttonTheme[colorsKey]],
+        [angleKey]: model.buttonTheme[angleKey],
+        [curveKey]: cloneValue(model.buttonTheme[curveKey]),
+        [screenKey]: model.buttonTheme[screenKey] === true
+      });
+    }
+    if (typeof model.buttonTheme.activeSwap === "boolean") result.activeSwap = model.buttonTheme.activeSwap;
+    return result;
+  }
+
+  function withoutActiveSettings(settings) {
+    return Object.fromEntries(Object.entries(settings).filter(([key]) => !ACTIVE_SETTING_KEYS.includes(key)));
+  }
+
+  // The Active section applies through the settings contract; nothing else changes.
+  async function applyButtonThemeActive() {
+    if (busy) return;
+    setBusy(true);
+    try {
+      const settings = await readPoppedButtonSettings(true);
+      if (!settings) return;
+      const staged = { ...buttonThemeActiveSettings() };
+      const stagedModel = Object.fromEntries(Object.keys(defaultActiveValues()).map((key) => [key, cloneValue(model.buttonTheme[key])]));
+      if (await applyPoppedButtonSettings({ ...withoutActiveSettings(settings), ...staged }, true, false, false)) {
+        // Unused channels keep their staged colors on the page.
+        Object.assign(model.buttonTheme, stagedModel);
+        schedulePersistence();
+      }
+    } finally {
+      setBusy(false);
+    }
   }
 
   async function readPoppedButtonSettings(
@@ -1055,10 +1204,194 @@
     }
   }
 
+  // Highlights and Glow amounts reach the Buttons as they change, filtered by the
+  // curves shown in the Highlight and Glow editors. Latest wins, one save at a time.
+  const LIVE_EFFECT_KEY = /^(hover|active|idle)(Enabled|Color|HighlightAmount|GlowAmount)$/;
+  const livePending = new Set();
+  let liveQueued = false;
+  let liveRefreshWaiting = false;
+
+  function sortedJson(value) {
+    if (Array.isArray(value)) return `[${value.map(sortedJson).join(",")}]`;
+    if (value && typeof value === "object") {
+      return `{${Object.keys(value).sort().map((key) => `${JSON.stringify(key)}:${sortedJson(value[key])}`).join(",")}}`;
+    }
+    return JSON.stringify(value);
+  }
+
+  function liveButtonThemeSettings(current, parts) {
+    let next = { ...current };
+    if (parts.has("effects")) {
+      next = Object.fromEntries(Object.entries(next).filter(([key]) => !EFFECT_SHAPE_KEYS.includes(key)));
+      Object.assign(next, buttonThemeEffects());
+    }
+    return next;
+  }
+
+  function liveInteractionActive() {
+    const focused = document.activeElement;
+    return livePointerDown || Boolean(focused && root.contains?.(focused) && focused.type === "color" && focused.dataset?.liveSetting);
+  }
+
+  // The Button list refreshes once the slider or picker is let go, so a redraw
+  // never interrupts a drag.
+  function refreshAfterLiveSettings() {
+    invalidateButtonThemeScan();
+    buttonThemeScanPending = true;
+    if (liveInteractionActive()) {
+      liveRefreshWaiting = true;
+      return;
+    }
+    liveRefreshWaiting = false;
+    startButtonThemeScan();
+  }
+
+  let livePointerDown = false;
+  root.addEventListener?.("pointerdown", () => { livePointerDown = true; }, true);
+  const releaseLiveInteraction = () => {
+    livePointerDown = false;
+    if (liveRefreshWaiting && !liveQueued) window.setTimeout(() => {
+      if (liveRefreshWaiting && !liveQueued && !liveInteractionActive()) refreshAfterLiveSettings();
+    }, 0);
+  };
+  root.addEventListener?.("pointerup", releaseLiveInteraction, true);
+  root.addEventListener?.("pointercancel", releaseLiveInteraction, true);
+  root.addEventListener?.("change", releaseLiveInteraction, true);
+  root.addEventListener?.("focusout", releaseLiveInteraction, true);
+
+  function queueLiveButtonThemeSettings(part) {
+    livePending.add(part);
+    if (liveQueued) return buttonThemeUpdates;
+    liveQueued = true;
+    const job = buttonThemeUpdates.then(async () => {
+      try {
+        while (livePending.size) {
+          const parts = new Set(livePending);
+          livePending.clear();
+          const response = await pageApi.request(buttonThemeActions.settings, {});
+          const current = normalizePoppedButtonSettings(response?.settings);
+          if (!current) throw new Error(`${programName} returned invalid popped Button settings.`);
+          const next = liveButtonThemeSettings(current, parts);
+          const serialized = sortedJson(next);
+          // Nothing to save when the Buttons already have it (a release after the last drag step).
+          if (serialized === sortedJson(current)) continue;
+          invalidateButtonThemeScan();
+          const applied = objectRecord(await pageApi.request(buttonThemeActions.settings, { settings: next })) || {};
+          const settings = normalizePoppedButtonSettings(applied.settings);
+          if (!settings) throw new Error(`${programName} returned invalid popped Button settings after applying them.`);
+          model.buttonTheme.lastAppliedSettings = cloneValue(settings);
+          schedulePersistence();
+          setStatus(responseMessage(applied, "Applied popped Button settings."), "success");
+        }
+      } catch (error) {
+        setStatus(error instanceof Error ? error.message : String(error), "error");
+      } finally {
+        liveQueued = false;
+        refreshAfterLiveSettings();
+      }
+    });
+    buttonThemeUpdates = job;
+    return job;
+  }
+
   function sectionApplyButton(channel, actionId, handler) {
-    const button = actionButton(actionId, handler, `Apply ${GRADIENT_CHANNELS[channel].title} settings.`);
+    const title = poppedButtonSectionTitle(channel);
+    const button = actionButton(actionId, handler, `Apply ${title} settings.`);
     button.textContent = "Apply";
-    button.setAttribute("aria-label", `Apply ${GRADIENT_CHANNELS[channel].title}`);
+    button.setAttribute("aria-label", `Apply ${title}`);
+    return button;
+  }
+
+  function renderActiveSwapControl() {
+    const control = element("label", "button-theme-gradient__screen-toggle button-theme-active__swap");
+    control.title = "Trade the fill and text while a Button is Active: the Active colors when used, otherwise each Button's own. " +
+      "Using an Active color turns the skin's Swap off unless you check Swap here. A dash means each Button's skin decides " +
+      "(Default Gray swaps). A picked Active Text is used exactly as picked.";
+    const checkbox = document.createElement("input");
+    checkbox.type = "checkbox";
+    checkbox.setAttribute("aria-label", "Active Swap");
+    // Shows what the Buttons will do: unset follows the skin only while no Active color is used.
+    const show = () => {
+      const usesColors = ACTIVE_CHANNELS.some((channel) => model.buttonTheme[GRADIENT_CHANNELS[channel].setKey] === true);
+      checkbox.checked = model.buttonTheme.activeSwap === true;
+      checkbox.indeterminate = model.buttonTheme.activeSwap === null && !usesColors;
+    };
+    checkbox.addEventListener("change", () => {
+      model.buttonTheme.activeSwap = checkbox.checked === true;
+      schedulePersistence();
+      show();
+    });
+    for (const channel of ACTIVE_CHANNELS) registerGradientRedraw(channel, show);
+    control.append(checkbox, element("span", "button-theme-gradient__screen-label", "Swap"));
+    return control;
+  }
+
+  function renderButtonThemeActive() {
+    const box = element("section", "button-theme-channel button-theme-active");
+    const heading = element("div", "theme-card__heading");
+    heading.append(element("h3", "", "Active"), renderActiveSwapControl(),
+      sectionApplyButton("active", localActions.applyButtonText, applyButtonThemeActive), sectionResetButton("active"));
+    const channels = element("div", "button-theme-gradients button-theme-active__channels");
+    channels.append(renderGradientChannel("activeFill"), renderGradientChannel("activeText"));
+    box.append(heading, element("p", "button-theme-effects__help",
+      "Colors for Active Buttons. Anything not used follows each Button's skin. Swap trades the fill and text that Active ends up with; " +
+      "use colors and Swap together or apart. Once you use an Active color, only this Swap trades them (the skin's Swap stops). " +
+      "A picked Active Fill shows exactly as picked: Active's Highlight does not brighten it. " +
+      "A picked Active Text is used exactly as picked, readable or not; text that follows the skin stays readable. " +
+      "Highlight and Glow on Active stay in Highlights and Glow."), channels);
+    return box;
+  }
+
+  function poppedButtonSectionTitle(section) {
+    return section === "effects" ? "Highlights and Glow" : section === "active" ? "Active" : GRADIENT_CHANNELS[section].title;
+  }
+
+  // Each section's own controls; resetting one never touches another section.
+  function poppedButtonResetKeys(section) {
+    if (section === "active") return Object.keys(defaultActiveValues());
+    if (section === "effects") {
+      return ["hover", "active", "idle"].flatMap((state) =>
+        ["Enabled", "Color", "HighlightAmount", "GlowAmount"].map((suffix) => `${state}${suffix}`));
+    }
+    const spec = GRADIENT_CHANNELS[section];
+    if (spec.effect) return [...spec.states.map(({ curveKey }) => curveKey), spec.angleKey, spec.screenKey];
+    const shape = [spec.colorsKey, spec.angleKey, spec.curveKey, spec.screenKey];
+    return section === "fill" ? [...shape, "gradientColorCount", "spread", "scatter", "seed"] : [...shape, "textColor"];
+  }
+
+  // Reset Defaults only changes this page's controls; Apply sends them to the Buttons.
+  function resetPoppedButtonSection(section) {
+    if (busy) return;
+    const defaults = defaultPoppedButtonValues();
+    for (const key of poppedButtonResetKeys(section)) model.buttonTheme[key] = defaults[key];
+    if (section === "fill") synchronizeButtonThemeGradientEndpoints();
+    const editor = model.buttonTheme.effectCurveEditors[section];
+    if (editor) for (const id of Object.keys(editor.linked)) editor.linked[id] = true;
+    if (section in curveSelection) curveSelection[section] = -1;
+    if (section === "active") for (const channel of ACTIVE_CHANNELS) curveSelection[channel] = -1;
+    schedulePersistence();
+    render();
+    root.querySelector?.(`[data-reset-section="${section}"]`)?.focus?.();
+    const title = poppedButtonSectionTitle(section);
+    setStatus(section === "effects"
+      ? `${title} amounts are back to defaults and are updating the Buttons.`
+      : section === "active"
+        ? "Active follows each Button's skin again. Press Apply to update the Buttons."
+        : `${title} settings are back to defaults. Press Apply to update the Buttons.`, "success");
+    if (section === "effects") void queueLiveButtonThemeSettings("effects");
+  }
+
+  function sectionResetButton(section) {
+    const title = poppedButtonSectionTitle(section);
+    const button = curveToolButton("Reset Defaults",
+      section === "effects"
+        ? `Return the ${title} amounts to Default Gray's defaults. The Buttons update at once.`
+        : section === "active"
+          ? "Clear the Active colors and Swap so Active follows each Button's skin. The Buttons change only when you press Apply."
+          : `Return the ${title} settings on this page to Default Gray's defaults. The Buttons change only when you press Apply.`,
+      () => resetPoppedButtonSection(section));
+    button.dataset.resetSection = section;
+    button.setAttribute("aria-label", `Reset ${title} defaults`);
     return button;
   }
 
@@ -1151,7 +1484,17 @@
     model.buttonTheme.textScreenTopToBottom = typeof state.textScreenTopToBottom === "boolean"
       ? state.textScreenTopToBottom
       : model.buttonTheme.textScreenTopToBottom;
-    model.buttonTheme.revision = Number.isSafeInteger(state.revision) ? state.revision : null;
+    for (const channel of ACTIVE_CHANNELS) {
+      const { colorsKey, angleKey, curveKey, screenKey, setKey } = GRADIENT_CHANNELS[channel];
+      const colors = orderedButtonThemeGradientColors(state[colorsKey]);
+      if (colors.length) model.buttonTheme[colorsKey] = colors;
+      model.buttonTheme[angleKey] = normalizeAngle(finiteNumber(state[angleKey], model.buttonTheme[angleKey]));
+      model.buttonTheme[curveKey] = normalizeCurve(state[curveKey]) || model.buttonTheme[curveKey];
+      if (typeof state[screenKey] === "boolean") model.buttonTheme[screenKey] = state[screenKey];
+      if (typeof state[setKey] === "boolean") model.buttonTheme[setKey] = state[setKey];
+    }
+    if (state.activeSwap === null || typeof state.activeSwap === "boolean") model.buttonTheme.activeSwap = state.activeSwap;
+    model.buttonTheme.revision =Number.isSafeInteger(state.revision) ? state.revision : null;
     for (const [channel, { curveKey, angleKey, screenKey, states }] of Object.entries(EFFECT_CHANNELS)) {
       model.buttonTheme[curveKey] = normalizeCurve(state[curveKey]) || model.buttonTheme[curveKey];
       for (const item of states.slice(1)) model.buttonTheme[item.curveKey] = normalizeCurve(state[item.curveKey]) || cloneValue(model.buttonTheme[curveKey]);
@@ -1887,6 +2230,7 @@
       const color = normalizeHex(picker.value);
       if (!color) return;
       colors()[index] = color;
+      if (spec.setKey) model.buttonTheme[spec.setKey] = true;
       if (channel === "fill") synchronizeButtonThemeGradientEndpoints();
       schedulePersistence();
       redrawGradientChannel(channel);
@@ -1922,13 +2266,18 @@
     slider.step = "1";
     slider.value = String(model.buttonTheme[key]);
     slider.dataset.setting = key;
+    const live = LIVE_EFFECT_KEY.test(key);
+    if (live) slider.dataset.liveSetting = "true";
     slider.setAttribute("aria-label", labelText);
     slider.addEventListener("input", () => {
       model.buttonTheme[key] = bounded(Number(slider.value), 0, maximum);
       valueNode.textContent = String(Math.round(model.buttonTheme[key]));
       schedulePersistence();
       if (key === "spread" || key === "scatter") redrawGradientChannel("fill");
+      if (live) void queueLiveButtonThemeSettings("effects");
     });
+    // The release sends the final value; nothing is saved when it is already there.
+    if (live) slider.addEventListener("change", () => void queueLiveButtonThemeSettings("effects"));
     control.append(labelRow, slider);
     return control;
   }
@@ -1971,7 +2320,7 @@
     const maximum = isFill ? boundedInteger(buttonThemeConfig.gradientColorCountMaximum, 16, minimum, 16) : 16;
     const labelText = isFill
       ? buttonThemeConfig.gradientColorCountLabel || "Gradient Colors"
-      : buttonThemeConfig.textColorCountLabel || "Text Colors";
+      : spec.setKey ? `${spec.title} Colors` : buttonThemeConfig.textColorCountLabel || "Text Colors";
     const control = element("label", "button-theme-gradient__color-count");
     control.title = isFill
       ? buttonThemeConfig.gradientColorCountTooltip ||
@@ -2673,7 +3022,7 @@
       ? "button-theme-gradient"
       : "button-theme-gradient button-theme-gradient--text");
     const stops = renderGradientStops(channel);
-    const reverse = curveToolButton("Reverse Colors", `Reverse the order of the ${spec.title} colors from Start to End.`, () => {
+    const reverse = curveToolButton("Reverse Colors", `Reverse the order of the ${spec.title} colors from Start to End. Needs two or more colors.`, () => {
       model.buttonTheme[spec.colorsKey].reverse();
       if (channel === "fill") synchronizeButtonThemeGradientEndpoints();
       schedulePersistence();
@@ -2681,13 +3030,34 @@
       redrawGradientChannel(channel);
     });
     registerGradientRedraw(channel, () => setCurveControlDisabled(reverse, model.buttonTheme[spec.colorsKey].length < 2));
-    heading.append(
-      renderGradientScreenControl(channel),
-      channel === "fill"
-        ? sectionApplyButton(channel, localActions.applyButtonGradient, applyButtonThemeGradient)
-        : sectionApplyButton(channel, localActions.applyButtonText, applyButtonThemeText),
-      reverse
-    );
+    if (spec.setKey) {
+      // Unused, the channel follows each Button's skin; picking a color uses it.
+      const use = element("label", "button-theme-gradient__screen-toggle button-theme-active__use");
+      use.title = `Use these ${spec.title} colors. Unchecked, each Button's skin decides its ${spec.title.toLowerCase()}.`;
+      const checkbox = document.createElement("input");
+      checkbox.type = "checkbox";
+      checkbox.setAttribute("aria-label", `Use ${spec.title}`);
+      checkbox.addEventListener("change", () => {
+        model.buttonTheme[spec.setKey] = checkbox.checked === true;
+        schedulePersistence();
+        redrawGradientChannel(channel);
+      });
+      use.append(checkbox, element("span", "button-theme-gradient__screen-label", "Use"));
+      registerGradientRedraw(channel, () => {
+        checkbox.checked = model.buttonTheme[spec.setKey] === true;
+        box.dataset.unused = String(model.buttonTheme[spec.setKey] !== true);
+      });
+      heading.append(use, renderGradientScreenControl(channel), reverse);
+    } else {
+      heading.append(
+        renderGradientScreenControl(channel),
+        channel === "fill"
+          ? sectionApplyButton(channel, localActions.applyButtonGradient, applyButtonThemeGradient)
+          : sectionApplyButton(channel, localActions.applyButtonText, applyButtonThemeText),
+        sectionResetButton(channel),
+        reverse
+      );
+    }
     controls.append(stops, renderGradientColorCountControl(channel, stops));
     if (channel === "fill") {
       controls.append(
@@ -2828,7 +3198,8 @@
       }
       section.append(buckets);
     }
-    section.append(renderButtonThemeEffects());
+    // Active sits under Highlights and Glow.
+    section.append(renderButtonThemeEffects(), renderButtonThemeActive());
     return section;
   }
 
@@ -2838,11 +3209,13 @@
     picker.type = "color";
     picker.value = model.buttonTheme[key].slice(0, 7);
     picker.dataset.setting = key;
+    picker.dataset.liveSetting = "true";
     picker.setAttribute("aria-label", labelText);
     picker.addEventListener("input", () => {
       const color = normalizeHex(picker.value);
       if (color) model.buttonTheme[key] = color + model.buttonTheme[key].slice(7);
       schedulePersistence();
+      void queueLiveButtonThemeSettings("effects");
     });
     control.append(element("span", "", labelText), picker);
     return control;
@@ -2860,6 +3233,7 @@
       else {
         model.buttonTheme[key] = checkbox.checked === true;
         schedulePersistence();
+        if (LIVE_EFFECT_KEY.test(key)) void queueLiveButtonThemeSettings("effects");
       }
     });
     control.append(checkbox, element("span", "", labelText));
@@ -2869,9 +3243,9 @@
   function renderButtonThemeEffects() {
     const effects = element("div", "button-theme-effects");
     const heading = element("div", "theme-card__heading");
-    heading.append(element("h3", "", "Highlights and Glow"));
+    heading.append(element("h3", "", "Highlights and Glow"), sectionResetButton("effects"));
     const description = element("p", "button-theme-effects__help",
-      "Set amounts for Regular, Hover, and Active buttons. A curve at 100% uses exactly the corresponding amount below; 0% turns that effect off. Regular applies while neither hovered nor active. The lock includes every state curve."
+      "Set amounts for Regular, Hover, and Active buttons. They update the Buttons as you change them, through the curves shown below. A curve at 100% uses exactly the corresponding amount below; 0% turns that effect off. Regular applies while neither hovered nor active. On one-color skins like Default Gray, Highlight lifts only the fill and the text stays readable; a picked Active Fill shows as picked, so Active's Highlight leaves it alone (hover still lifts it). The lock includes every state curve."
     );
     const grid = element("div", "button-theme-effects__grid");
     for (const [prefix, label] of [["hover", "Hover"], ["active", "Active"], ["idle", "Regular"]]) {
@@ -2890,7 +3264,7 @@
       const curveHeading = element("div", "theme-card__heading effect-curve-heading");
       curveHeading.append(element("h3", "", spec.title), renderGradientScreenControl(channel),
         sectionApplyButton(channel, buttonThemeActions.settings, () => applyButtonThemeEffects(channel)),
-        renderEffectCurveTabs(channel));
+        sectionResetButton(channel), renderEffectCurveTabs(channel));
       box.append(curveHeading,
         element("p", "button-theme-effects__help", "Checked tabs share curve edits; unchecked tabs keep their own curve. " +
           (channel === "highlight" ? "Regular also shapes Hover highlight, using its own Hover amount. " : "") +

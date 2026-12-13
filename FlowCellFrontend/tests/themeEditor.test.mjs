@@ -401,7 +401,7 @@ test("complete theme capture freezes document, gradient and selection sets befor
     draftDocument: document, target: { kind: "program", programName: "Blender" },
     themeName: "Green", activeTheme: null, gradient, contribution, contributionAvailable: true,
     selectedPageAppearance: null, skinAssignmentPlacementIds: assignments, highlightColorResetPlacementIds: resets,
-    authoredPlacementIds: { current: null }, dirtyPlacementIds: { current: new Set() },
+    authoredPlacementIds: { current: null }, authoredProgramAppearance: { current: false }, dirtyPlacementIds: { current: new Set() },
     cloneButtonDocument: structuredClone, listThemePlacements: () => [{ id: "one" }],
     embedLocalButtonSkinFamilies: async (snapshot) => snapshot,
     getThemeToolDescriptors: async () => [], captureThemeFile: (snapshot) => snapshot,
@@ -427,7 +427,7 @@ test("page-only Apply captures no Button placements, even on an existing theme",
     draftDocument: document, target: { kind: "flowcell", page: "main" },
     themeName: "Page", activeTheme: null, gradient: {}, contribution: { current: null },
     contributionAvailable: false, selectedPageAppearance: defaultThemePageAppearance("main"),
-    authoredPlacementIds: { current: null }, dirtyPlacementIds: { current: new Set() },
+    authoredPlacementIds: { current: null }, authoredProgramAppearance: { current: false }, dirtyPlacementIds: { current: new Set() },
     skinAssignmentPlacementIds: { current: new Set() },
     highlightColorResetPlacementIds: { current: { hover: new Set(), active: new Set() } },
     cloneButtonDocument: structuredClone, getThemeToolDescriptors: async () => [],
@@ -437,6 +437,27 @@ test("page-only Apply captures no Button placements, even on an existing theme",
   await capture({ localApply: true });
   assert.deepEqual([...captured[0].includedPlacementIds], []);
   assert.equal(captured[0].document, document);
+});
+
+test("saving an opened appearance-only theme retains its program settings", async () => {
+  const authoredProgramAppearance = { current: true };
+  const capture = themeCallback("ThemeEditorPage.tsx", "captureCompleteTheme", {
+    draftDocument: {}, target: { kind: "program", programName: "Blender" },
+    themeName: "Green", activeTheme: { id: "green", name: "Green" }, gradient: {},
+    contribution: { current: { capture: async () => ({ sourceId: "blender.theme" }) } },
+    contributionAvailable: true, selectedPageAppearance: null,
+    authoredPlacementIds: { current: new Set() }, authoredProgramAppearance, dirtyPlacementIds: { current: new Set() },
+    skinAssignmentPlacementIds: { current: new Set() },
+    highlightColorResetPlacementIds: { current: { hover: new Set(), active: new Set() } },
+    cloneButtonDocument: structuredClone, listThemePlacements: () => [],
+    embedLocalButtonSkinFamilies: async (document) => document, getThemeToolDescriptors: async () => [],
+    captureThemeFile: (options) => options, capturePortableTheme: (options) => options
+  });
+  const saved = await capture();
+  assert.equal(saved.includeProgramAppearance, true);
+  assert.equal(saved.includedPlacementIds.size, 0);
+  authoredProgramAppearance.current = false;
+  assert.equal((await capture()).includeProgramAppearance, false);
 });
 
 test("legacy theme apply keeps omitted host fields out and reuses its captured transaction snapshot", async () => {
@@ -452,7 +473,7 @@ test("legacy theme apply keeps omitted host fields out and reuses its captured t
   let selectedSnapshot;
   const apply = themeCallback("ThemeEditorPage.tsx", "applyLoadedTheme", {
     contribution: { current: { loadLegacy: async () => legacy, validate: async () => {}, capture: async () => { counts.capture++; return previous; } } },
-    target: { kind: "program", programName: "Example" }, authoredPlacementIds: { current: null },
+    target: { kind: "program", programName: "Example" }, authoredPlacementIds: { current: null }, authoredProgramAppearance: { current: false },
     loadButtonStateDocument: async () => { counts.document++; return latest; },
     getThemeToolDescriptors: async () => { counts.descriptors++; return descriptors; },
     applyLegacyProgramAppearance: (document, _target, _settings, _appearance, actualDescriptors) => {
@@ -535,7 +556,7 @@ test("rendered themes keep management controls and can start an editable draft",
   let creating = false;
   const start = themeCallback("ThemeEditorPage.tsx", "startNewTheme", {
     previousTheme, activeTheme: selection, themeName: name,
-    authoredPlacementIds: { current: null }, dirtyPlacementIds: { current: new Set(["old"]) },
+    authoredPlacementIds: { current: null }, authoredProgramAppearance: { current: false }, dirtyPlacementIds: { current: new Set(["old"]) },
     skinAssignmentPlacementIds: { current: new Set(["old"]) },
     highlightColorResetPlacementIds: { current: { hover: new Set(), active: new Set() } },
     canonicalDocument: null, setDraftDocument: () => {}, cloneButtonDocument: structuredClone,
@@ -905,7 +926,9 @@ test("Theme Editor is a bulk override and saved-skin assignment workflow", () =>
   );
   assert.match(renderer, /buttonSkinSurfaceThemeMode\(skin\)/);
   assert.match(renderer, /applyButtonSkinSurfaceThemeFallback\(skin, themeSurfaceColor\)/);
-  assert.match(renderer, /buttonSkinThemeColorVariables\(skin, themeOverride\?\.colors\)/);
+  // Active colors, Swap and the guarded fill lift reach the same theme variables.
+  assert.match(renderer, /buttonSkinThemeColorVariables\(skin, stateThemeColors\)/);
+  assert.match(renderer, /: themeOverride\?\.colors;/);
   assert.doesNotMatch(renderer, /applyButtonThemeSurfaceTint|data-button-theme-surface-filter/);
   assert.match(renderer, /data-button-theme-surface-fallback/);
   assert.match(renderer, /data-button-theme-text/);

@@ -285,6 +285,10 @@ export interface ButtonThemeOverride {
   idleColor?: string;
   idleHighlightAmount?: number;
   idleGlowAmount?: number;
+  /** Active fill and text; a missing role keeps the skin's Active or Regular color. */
+  activeColors?: { surface?: string; text?: string };
+  /** Swap Active fill and text. Absent follows the skin. */
+  activeSwap?: boolean;
 }
 
 /**
@@ -320,6 +324,18 @@ export interface ProgramPopoutThemeSettings {
   textAngle?: number;
   textCurve?: ProgramPopoutGradientCurvePoint[];
   textScreenTopToBottom?: boolean;
+  /** Active fill stops (one is a solid color). Absent follows the skin. */
+  activeFillColors?: string[];
+  activeFillAngle?: number;
+  activeFillCurve?: ProgramPopoutGradientCurvePoint[];
+  activeFillScreenTopToBottom?: boolean;
+  /** Active text stops (one is a solid color). Absent follows the skin. */
+  activeTextColors?: string[];
+  activeTextAngle?: number;
+  activeTextCurve?: ProgramPopoutGradientCurvePoint[];
+  activeTextScreenTopToBottom?: boolean;
+  /** Swap the Active fill and text. Absent follows the skin. */
+  activeSwap?: boolean;
   /** Regular Highlight spatial multiplier, also used while hovered. Absent means full strength. */
   highlightCurve?: ProgramPopoutGradientCurvePoint[];
   /** Active Highlight multiplier. Absent inherits the legacy shared highlightCurve. */

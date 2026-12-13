@@ -33,7 +33,13 @@ import { withCanonicalProgramPopoutThemes } from "../../button/windows/buttonWin
 import { expandedButtonPopoutPlacementIds } from "../../button/state/buttonPopoutInteractionOperations";
 import { resolvePanelOwnerFanPlacement } from "../../button/state/panelOwnerButtonOperations";
 import { applyInstalledSourceUpdate } from "../../button/state/sourceUpdateOperations.js";
-import { readRegisteredLayoutWindow } from "../../lib/layoutSnapshots.js";
+import { readProgramGroupWindow, readRegisteredLayoutWindow } from "../../lib/layoutSnapshots.js";
+import type { ButtonProgramGroupWindowEntry } from "../../lib/windowContext.js";
+import {
+  groupedGeometryPhysicalBounds,
+  resolveGroupedFanGeometry,
+  resolveGroupedPopoutGeometry
+} from "../../button/group/groupedWindowGeometry.js";
 import { showOpenFileDialog, showOpenFolderDialog, showSaveFileDialog } from "../../lib/tauri";
 import {
   captureProgramPopoutThemeSettings,
@@ -577,18 +583,24 @@ function usableFlowCellBounds(bounds: FlowCellBounds | null | undefined): bounds
 
 type LiveProgramPopoutPaletteCandidate = {
   windowLabel: string;
+  physicalWindowLabel?: string;
   windowKind: "button-popout";
   popoutUnitId: string;
   displayMode: "collapsed" | "expanded";
   draftSessionId?: string;
   snapshotBounds?: FlowCellBounds;
+  groupEntry?: ButtonProgramGroupWindowEntry;
+  groupScaleFactor?: number;
 } | {
   windowLabel: string;
+  physicalWindowLabel?: string;
   windowKind: "button-fan";
   fanSetupId: string;
   displayMode: "collapsed" | "expanded";
   draftSessionId?: undefined;
   snapshotBounds?: FlowCellBounds;
+  groupEntry?: ButtonProgramGroupWindowEntry;
+  groupScaleFactor?: number;
 };
 
 async function liveProgramPopoutPaletteScope(
@@ -601,6 +613,40 @@ async function liveProgramPopoutPaletteScope(
   );
   const candidates: LiveProgramPopoutPaletteCandidate[] = [];
   await Promise.all(handles.map(async (handle) => {
+    const programGroup = readProgramGroupWindow(handle.label);
+    if (programGroup) {
+      if (!programNamesMatch(programGroup.programName, programName)) return;
+      const [visible, minimized, scaleFactor] = await Promise.all([
+        handle.isVisible().catch(() => false),
+        handle.isMinimized().catch(() => false),
+        handle.scaleFactor().catch(() => 1)
+      ]);
+      if (!visible || minimized) return;
+      programGroup.entries.forEach((entry, index) => {
+        if (entry.hidden || !programNamesMatch(entry.programName, programName)) return;
+        const windowLabel = JSON.stringify([handle.label, entry.kind, index,
+          entry.popoutUnitId ?? entry.fanSetupId ?? "", entry.settingsBacked?.draftSessionId ?? ""]);
+        if (entry.kind === "button-popout") {
+          const popoutUnitId = entry.popoutUnitId?.trim();
+          if (!popoutUnitId) throw new Error("An open grouped Pop-out is missing its Button identity. Reopen it and press Rescan.");
+          candidates.push({
+            windowLabel, physicalWindowLabel: handle.label, windowKind: "button-popout", popoutUnitId,
+            displayMode: entry.displayMode === "collapsed" ? "collapsed" : "expanded",
+            draftSessionId: entry.settingsBacked?.draftSessionId,
+            snapshotBounds: entry.bounds, groupEntry: entry, groupScaleFactor: scaleFactor
+          });
+        } else {
+          const fanSetupId = entry.fanSetupId?.trim();
+          if (!fanSetupId) throw new Error("An open grouped Fan is missing its Button identity. Reopen it and press Rescan.");
+          candidates.push({
+            windowLabel, physicalWindowLabel: handle.label, windowKind: "button-fan", fanSetupId,
+            displayMode: entry.displayMode === "expanded" ? "expanded" : "collapsed",
+            snapshotBounds: entry.bounds, groupEntry: entry, groupScaleFactor: scaleFactor
+          });
+        }
+      });
+      return;
+    }
     const registered = readRegisteredLayoutWindow(handle.label);
     if (
       !registered ||
@@ -668,7 +714,7 @@ async function liveProgramPopoutPaletteScope(
   const groups = new Map<string, LiveProgramPopoutPaletteGroup>();
   const desktopPositions = new Map<string, { x: number; y: number }>();
   const screenPositions: ProgramPopoutPaletteGradientItem[] = [];
-  let windowCount = 0;
+  const windowLabels = new Set<string>();
   await Promise.all(candidates.map(async (candidate) => {
     const document = candidate.draftSessionId
       ? draftDocuments.get(candidate.draftSessionId)
@@ -692,7 +738,7 @@ async function liveProgramPopoutPaletteScope(
     const placementIds = candidate.windowKind === "button-popout"
       ? expandedPopoutPlacementIds(document, candidate.popoutUnitId)
       : expandedFanPlacementIds(document, candidate.fanSetupId, programName);
-    windowCount += 1;
+    windowLabels.add(candidate.physicalWindowLabel ?? candidate.windowLabel);
     const backingId = candidate.draftSessionId
       ? `draft:${candidate.draftSessionId}`
       : "canonical";
@@ -717,7 +763,26 @@ async function liveProgramPopoutPaletteScope(
       let visibleBounds: FlowCellBounds | null = null;
       let envelope: { x?: number; y: number; width?: number; height: number } | null = null;
       let collapsedOwner: { paletteId: string; bounds: FlowCellBounds } | null = null;
-      if (candidate.windowKind === "button-popout") {
+      if (candidate.groupEntry) {
+        const metrics = { left: 0, top: 0, scaleFactor: candidate.groupScaleFactor ?? 1 };
+        const entry = candidate.groupEntry;
+        const expanded = candidate.windowKind === "button-popout"
+          ? popoutUnit && resolveGroupedPopoutGeometry({ entry, unit: popoutUnit, document, metrics, expanded: true,
+              collapsible: popoutUnit.interactionMode === "fan" || (popoutUnit.kind === "tool-set" && candidate.displayMode === "collapsed") })
+          : (() => {
+              const setup = document.fanSetups[candidate.fanSetupId];
+              return setup && resolveGroupedFanGeometry({ entry, setup, document, metrics, expanded: true });
+            })();
+        if (!expanded) throw new Error("An open grouped Button window has invalid geometry. Reopen it and press Rescan.");
+        visibleBounds = groupedGeometryPhysicalBounds(expanded, metrics);
+        envelope = expanded.surfaceEnvelope;
+        if (candidate.displayMode === "collapsed") {
+          const ownerPlacementId = candidate.windowKind === "button-popout" ? popoutUnit?.ownerPlacementId
+            : resolvePanelOwnerFanPlacement(document, candidate.fanSetupId)?.id;
+          const ownerTarget = targets.find(({ placementId }) => placementId === ownerPlacementId);
+          if (ownerTarget && usableFlowCellBounds(entry.bounds)) collapsedOwner = { paletteId: ownerTarget.paletteId, bounds: entry.bounds };
+        }
+      } else if (candidate.windowKind === "button-popout") {
         const unit = popoutUnit;
         if (!unit) {
           throw new Error(
@@ -835,7 +900,7 @@ async function liveProgramPopoutPaletteScope(
   }));
   return {
     groups: [...groups.values()].sort((left, right) => left.backingId.localeCompare(right.backingId)),
-    windowCount,
+    windowCount: windowLabels.size,
     desktopPositions,
     screenPositions: screenTopToBottom ? screenPositions.sort((left, right) => left.paletteId.localeCompare(right.paletteId)) : null
   };

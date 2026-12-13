@@ -5,7 +5,7 @@ import { emptyButtonThemeOverride, placementMatchesThemeTarget, type ThemeTarget
 import {
   captureProgramPopoutThemeSettings, normalizeProgramPopoutColorOverride,
   normalizeProgramPopoutThemeLock, normalizeProgramPopoutThemeSettings,
-  resolveProgramPopoutThemeOverride
+  PROGRAM_POPOUT_ACTIVE_SETTING_KEYS, resolveProgramPopoutThemeOverride
 } from "./programPopoutTheme.js";
 import { normalizeButtonGlowAmount, normalizeButtonHighlightAmount, normalizeButtonSkinColor } from "../button/skins/buttonSkinColors.js";
 import type { ThemeToolDescriptor } from "./portableTheme.js";
@@ -126,7 +126,11 @@ export function applyLegacyProgramAppearance(
     const normalized = normalizeProgramPopoutThemeSettings(settings);
     if (!normalized) throw new Error("Saved popped Button settings are invalid.");
     const previous = captureProgramPopoutThemeSettings(document, target.programName);
-    const merged = { ...previous, ...(settings as object) };
+    // Active comes only from the theme: one saved without it keeps its original look (follow the skin),
+    // never the Active colors of whatever theme was open before.
+    const kept = Object.fromEntries(Object.entries(previous ?? {})
+      .filter(([key]) => !PROGRAM_POPOUT_ACTIVE_SETTING_KEYS.includes(key)));
+    const merged = { ...kept, ...(settings as object) };
     next.programPopoutThemes ??= {};
     next.programPopoutThemes[target.programName.normalize("NFC").trim().toLocaleLowerCase("en")] =
       normalizeProgramPopoutThemeSettings(merged)!;

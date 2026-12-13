@@ -2,7 +2,21 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { createButtonStateDocument } from "./.compiled-button-system/button/state/buttonDefaults.js";
 import { createButtonSourceIdentity } from "./.compiled-button-system/button/state/sourceIdentity.js";
-import { buttonHighlightFilter, resolveButtonGlowAmount, resolveButtonHighlightAmount } from "./.compiled-button-system/button/skins/buttonSkinColors.js";
+import {
+  buttonColorContrast,
+  buttonHighlightBrightness,
+  buttonHighlightFilter,
+  buttonSkinLiftsFillOnly,
+  readButtonSkinActiveColor,
+  readButtonSkinActiveSwap,
+  resolveButtonActiveSwap,
+  resolveButtonGlowAmount,
+  resolveButtonHighlightAmount,
+  resolveButtonStateColors,
+  setButtonSkinActiveColor,
+  setButtonSkinActiveSwap
+} from "./.compiled-button-system/button/skins/buttonSkinColors.js";
+import { DEFAULT_BUTTON_SKIN, removeDefaultGrayActiveSwapOnce } from "./.compiled-button-system/button/skins/defaultButtonSkin.js";
 import { validateButtonStateDocument } from "./.compiled-button-system/button/state/buttonStateValidation.js";
 import {
   captureProgramPopoutThemeSettings,
@@ -858,4 +872,140 @@ test("missing shared layout range falls back to local Buttons instead of monitor
   addPlacement(document, "bottom", "local", "regular-popout", "Blender", 200);
   const geometry = { visibleBounds: { Top: 300, Height: 400 }, envelope: { y: 0, height: 400 }, monitorWorkArea: { Top: 0, Height: 2000 } };
   assert.deepEqual(["top", "bottom"].map(id => resolveProgramPopoutThemeOverride(document, id, geometry).colors.surface), ["#000000", "#FFFFFF"]);
+});
+
+test("Active picks its own fill and text, Swap trades them, and text stays readable through any highlight", () => {
+  const gray = { surface: "#E6E6E6", text: "#191919" };
+  assert.deepEqual(resolveButtonStateColors({ ...gray, active: true, activeSwap: true, brightness: 1 }),
+    { surface: "#191919", text: "#E6E6E6", textAdjusted: false }, "Swap with no Active colors trades the Button's own pair");
+  assert.deepEqual(resolveButtonStateColors({ ...gray, active: true, activeSurface: "#C0D8F0", activeSwap: false, brightness: 1 }),
+    { surface: "#C0D8F0", text: "#191919", textAdjusted: false }, "an unset Active text keeps the Regular text");
+  const dark = resolveButtonStateColors({ ...gray, active: true, activeSurface: "#204080", brightness: 1 });
+  assert.equal(dark.surface, "#204080");
+  assert.equal(dark.textAdjusted, true, "dark gray text on a dark Active fill is pushed to stay readable");
+  assert.ok(buttonColorContrast(dark.surface, dark.text) >= 4.5 - 1e-6);
+  const both = resolveButtonStateColors({ ...gray, active: true, activeSurface: "#FFEE00", activeText: "#002244", activeSwap: true, brightness: 1 });
+  assert.deepEqual([both.surface, both.text], ["#002244", "#FFEE00"], "Active colors and Swap combine");
+  assert.deepEqual(resolveButtonStateColors({ ...gray, active: false, activeSwap: true, activeSurface: "#000000", brightness: 1 }),
+    { surface: "#E6E6E6", text: "#191919", textAdjusted: false }, "Regular never uses Active colors");
+
+  // A huge lift is capped where the text still reads at 4.5:1 (or the Regular pair's own contrast when lower).
+  for (const pair of [gray, { surface: "#16404B", text: "#FFFFFF" }, { surface: "#5D99F8", text: "#000000" }]) {
+    for (const brightness of [1.2625, 1.375, 6]) {
+      const lifted = resolveButtonStateColors({ ...pair, active: true, activeSwap: true, brightness });
+      const bar = Math.min(4.5, buttonColorContrast(pair.surface, pair.text));
+      assert.ok(buttonColorContrast(lifted.surface, lifted.text) >= bar - 1e-6, `${JSON.stringify(pair)} x${brightness}`);
+    }
+  }
+  // A text that was not picked, below the bar on a picked fill, moves toward black or white only as far as needed.
+  const pushed = resolveButtonStateColors({ surface: "#16404B", text: "#FFFFFF", active: true, activeSurface: "#F0F0F0", brightness: 1 });
+  assert.equal(pushed.textAdjusted, true);
+  assert.ok(buttonColorContrast(pushed.surface, pushed.text) >= 4.5 - 1e-6);
+  assert.ok(buttonColorContrast(pushed.surface, pushed.text) < 4.7, "the push stops at the bar");
+  // A picked Active text is used exactly as picked, readable or not; the fill is never moved to suit it.
+  for (const [fill, picked] of [["#808080", "#909090"], ["#8F8F8F", "#FFFFFF"], ["#AC0C0C", "#050505"]]) {
+    const exact = resolveButtonStateColors({ ...gray, active: true, activeSurface: fill, activeText: picked, activeSwap: false, brightness: 1.2625 });
+    assert.deepEqual(exact, { surface: fill, text: picked, textAdjusted: false }, `${picked} on ${fill}`);
+  }
+  const swappedPick = resolveButtonStateColors({ ...gray, active: true, activeSurface: "#909090", activeText: "#808080", activeSwap: true, brightness: 1 });
+  assert.deepEqual([swappedPick.surface, swappedPick.text], ["#808080", "#909090"], "after Swap the picked fill becomes the exact text");
+});
+
+test("only one-color skins lift just the fill; picture and multi-part skins keep the whole-Button filter", () => {
+  assert.equal(buttonSkinLiftsFillOnly(DEFAULT_BUTTON_SKIN), true);
+  const skull = { ...DEFAULT_BUTTON_SKIN, base: `--flowcell-button-color-surface:#202020;--flowcell-button-color-bone:#EEEEEE;${DEFAULT_BUTTON_SKIN.base}` };
+  assert.equal(buttonSkinLiftsFillOnly(skull), false);
+  assert.equal(buttonSkinLiftsFillOnly({ ...DEFAULT_BUTTON_SKIN, base: "--flowcell-sizing-default: proportional;" }), false);
+  const highlighted = { hoverHighlighted: true, activeHighlighted: false, hoverHighlightColor: "#FFFFFF", activeHighlightColor: null,
+    hoverHighlightAmount: 75, hoverGlowHighlighted: true, hoverGlowAmount: 10 };
+  assert.match(buttonHighlightFilter(highlighted), /brightness\(/);
+  assert.doesNotMatch(buttonHighlightFilter(highlighted, { brightness: false }), /brightness\(/, "the fill-only lift keeps only the glow filter");
+  assert.match(buttonHighlightFilter(highlighted, { brightness: false }), /drop-shadow\(/);
+});
+
+test("skin Active colors and Swap round-trip, and the saved Default Gray gets Swap once", () => {
+  let source = setButtonSkinActiveColor(DEFAULT_BUTTON_SKIN, "surface", "#336699");
+  source = setButtonSkinActiveColor(source, "text", "#ffffff");
+  assert.equal(readButtonSkinActiveColor(source, "surface"), "#336699");
+  assert.equal(readButtonSkinActiveColor(source, "text"), "#FFFFFF");
+  assert.equal(readButtonSkinActiveColor(setButtonSkinActiveColor(source, "surface", null), "surface"), null, "clearing returns to Regular");
+  assert.equal(readButtonSkinActiveSwap(DEFAULT_BUTTON_SKIN), null, "Swap is never checked by default");
+  assert.equal(readButtonSkinActiveSwap(setButtonSkinActiveSwap(DEFAULT_BUTTON_SKIN, true)), true);
+
+  // A saved Default Gray that the 2026-12-12 upgrade gave Swap loses it once; a later tick is kept.
+  const saved = structuredClone({ ...DEFAULT_BUTTON_SKIN, base: `--flowcell-button-active-swap:1;${DEFAULT_BUTTON_SKIN.base}`,
+    metadata: { bundled: true, defaultGrayActiveSwapV1: true } });
+  assert.equal(readButtonSkinActiveSwap(saved), true);
+  assert.equal(removeDefaultGrayActiveSwapOnce(saved), true);
+  assert.equal(readButtonSkinActiveSwap(saved), null);
+  assert.equal(saved.metadata.defaultGrayActiveSwapV1, undefined);
+  saved.base = setButtonSkinActiveSwap(saved, true).base;
+  assert.equal(removeDefaultGrayActiveSwapOnce(saved), false, "a later tick stays ticked");
+  assert.equal(readButtonSkinActiveSwap(saved), true);
+});
+
+test("program Active colors resolve per Button, stay optional, and freeze with unchecked Buttons", () => {
+  const document = createButtonStateDocument();
+  document.programPopoutThemes = { blender: settings({
+    activeFillColors: ["#000000", "#FFFFFF"], activeFillAngle: 0, activeFillScreenTopToBottom: false,
+    activeTextColors: ["#FFCC00"], activeSwap: false
+  }) };
+  addPlacement(document, "first", "tools", "regular-popout");
+  addPlacement(document, "second", "tools", "regular-popout", "Blender", 980);
+  const first = resolveProgramPopoutThemeOverride(document, "first");
+  const second = resolveProgramPopoutThemeOverride(document, "second");
+  assert.equal(first.activeColors.text, "#FFCC00");
+  assert.equal(first.activeSwap, false);
+  assert.notEqual(first.activeColors.surface, second.activeColors.surface, "the Active Fill gradient falls across the layout");
+  assert.equal(validateButtonStateDocument(document).valid, true);
+  assert.deepEqual(normalizeProgramPopoutThemeSettings(document.programPopoutThemes.blender).activeTextColors, ["#FFCC00"]);
+
+  const plain = createButtonStateDocument();
+  plain.programPopoutThemes = { blender: settings() };
+  addPlacement(plain, "only", "tools", "regular-popout");
+  const resolved = resolveProgramPopoutThemeOverride(plain, "only");
+  assert.equal("activeColors" in resolved, false, "themes without Active settings follow the skin");
+  assert.equal("activeSwap" in resolved, false);
+
+  const targets = [{ placementId: "first", paletteId: "live:first" }];
+  const frozen = applyProgramPopoutThemeLocks(document, "Blender", targets, [{ placementId: "live:first", enabled: false }]);
+  assert.deepEqual(frozen.document.programPopoutThemeLocks.first.activeColors, first.activeColors);
+  assert.equal(validateButtonStateDocument(frozen.document).valid, true);
+  assert.equal(normalizeProgramPopoutThemeLock({ ...first, activeColors: { fill: "#000000" } }), null);
+  assert.equal(normalizeProgramPopoutThemeSettings(settings({ activeSwap: "yes" })), null);
+});
+
+test("theme Active colors own Swap: the skin's Swap applies only while the theme uses none", () => {
+  assert.equal(resolveButtonActiveSwap(undefined, false, true), true, "no theme Active colors: Default Gray's own Swap");
+  assert.equal(resolveButtonActiveSwap(undefined, true, true), false, "chosen Active colors show as chosen");
+  assert.equal(resolveButtonActiveSwap(true, true, false), true, "the theme's own Swap trades its colors");
+  assert.equal(resolveButtonActiveSwap(false, false, true), false, "the theme can turn the skin's Swap off");
+  assert.equal(resolveButtonActiveSwap(undefined, false, null), false);
+  // The reported case: a near-black Active Fill with white text on Default Gray must not come out white.
+  const chosen = resolveButtonStateColors({ surface: "#E6E6E6", text: "#191919", active: true, activeSurface: "#070807",
+    activeText: "#FFFFFF", activeSwap: resolveButtonActiveSwap(undefined, true, true), brightness: 1 + 0.5 * 6.61 });
+  assert.deepEqual([chosen.surface, chosen.text], ["#1E221E", "#FFFFFF"]);
+});
+
+test("a picked Active fill shows as picked: Active's highlight leaves it alone, hover still lifts", () => {
+  const active = { activeHighlighted: true, activeHighlightAmount: 661 };
+  assert.ok(buttonHighlightBrightness(active) > 4, "Active's highlight brightens Buttons without a picked fill");
+  assert.equal(buttonHighlightBrightness(active, { activeLift: false }), 1);
+  const hovered = { ...active, hoverHighlighted: true, hoverHighlightAmount: 75 };
+  assert.equal(buttonHighlightBrightness(hovered, { activeLift: false }), buttonHighlightBrightness({ hoverHighlighted: true, hoverHighlightAmount: 75 }));
+  // The reported case: #ABABAB with black text used to brighten to white, the same as Regular.
+  const picked = resolveButtonStateColors({ surface: "#E6E6E6", text: "#191919", active: true, activeSurface: "#ABABAB",
+    activeText: "#000000", activeSwap: false, brightness: buttonHighlightBrightness(active, { activeLift: false }) });
+  assert.deepEqual([picked.surface, picked.text], ["#ABABAB", "#000000"]);
+});
+
+test("an Active Button with no Active colors and no Swap keeps the plain old highlight", async () => {
+  const { readFile } = await import("node:fs/promises");
+  const renderer = await readFile(new URL("../src/button/skins/ButtonSkinRenderer.tsx", import.meta.url), "utf8");
+  // Themes saved before Active colors (Jaguar, Galaxy, Japanese_tan, Zen) must look exactly as they did:
+  // the whole-Button highlight filter, no fill-only lift and no readable-text push.
+  assert.match(renderer, /const plainActive = renderedVisual\.active && !\(activeSurfaceColor \|\| activeTextColor \|\| activeSwap\);/);
+  assert.match(renderer, /const stateLift = !plainActive && skinStateColors\.liftsFillOnly/);
+  assert.match(renderer, /const stateColors = surfaceThemeMode !== "tint" && !plainActive && \(renderedVisual\.active \|\| stateLift > 1\)/);
+  assert.match(renderer, /filter: buttonHighlightFilter\(renderedVisual, \{ brightness: !\(stateColors && skinStateColors\.liftsFillOnly\) \}\)/);
 });

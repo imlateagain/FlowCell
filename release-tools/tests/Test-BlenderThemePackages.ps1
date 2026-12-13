@@ -426,6 +426,23 @@ try {
     Assert ($unicodeResult.PackageCount -eq 1 -and (Test-Path -LiteralPath (Join-Path $unicodeStage "Unicode/$unicodeImage"))) 'BOM-free UTF8 manifests preserve Unicode asset names'
     Assert ((Get-FileHash -LiteralPath (Join-Path $unicodeLibrary "Unicode/$unicodeImage")).Hash -eq (Get-FileHash -LiteralPath (Join-Path $unicodeStage "Unicode/$unicodeImage")).Hash) 'Unicode-named asset bytes are preserved'
 
+    # A theme without a picture, like Default Gray, packages with no assets.
+    $plainLibrary = Join-Path $fixtureRoot 'plain-library'
+    Put-Json (Join-Path $plainLibrary 'Default_Gray/Default_Gray.flowcell-theme-pack.json') ([ordered]@{
+        format = 'flowcell-tool-package/blender-theme/v1'; name = 'Default Gray'; savedAt = '12345'
+        assets = [ordered]@{}
+        values = [ordered]@{ theme_image_path = ''; static_background_path = ''; tabs_hex = '#1D1D1D'; theme_palette_hexes = @() }
+    })
+    $plainStage = Join-Path $fixtureRoot 'plain-stage'
+    $plainResult = Copy-BlenderThemePackages -SourceLibrary $plainLibrary -Destination $plainStage
+    $plainStaged = Get-Content -LiteralPath (Join-Path $plainStage 'Default_Gray/Default_Gray.flowcell-theme-pack.json') -Raw -Encoding UTF8 | ConvertFrom-Json
+    Assert ($plainResult.PackageCount -eq 1 -and $plainResult.AssetCount -eq 0 -and $plainStaged.values.tabs_hex -eq '#1D1D1D' -and $plainStaged.values.theme_image_path -eq '') 'a theme without a picture is packaged with no assets'
+    $namedPicture = Join-Path $plainLibrary 'Default_Gray/Default_Gray.flowcell-theme-pack.json'
+    $namedPictureData = Get-Content -LiteralPath $namedPicture -Raw -Encoding UTF8 | ConvertFrom-Json
+    $namedPictureData.values.theme_image_path = 'C:\elsewhere\picture.png'
+    Put-Json $namedPicture $namedPictureData
+    Assert-Rejected { Copy-BlenderThemePackages -SourceLibrary $plainLibrary -Destination (Join-Path $fixtureRoot 'plain-named-stage') } 'a named picture without its packaged file still fails' 'no packaged asset reference'
+
     Put-Json $configPath @{ blenderThemeLibrary = (Join-Path $fixtureRoot 'missing-library') }
     Assert-Rejected { Resolve-BlenderThemePackageLibrary } 'missing configured library fails instead of silently using snapshot'
     Put-Json $configPath @{ blenderThemeLibrary = '' }

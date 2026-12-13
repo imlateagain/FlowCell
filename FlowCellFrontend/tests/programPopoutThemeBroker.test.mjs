@@ -10,6 +10,7 @@ import * as palette from "./.compiled-button-system/theme/programPopoutPalette.j
 import * as popoutOperations from "./.compiled-button-system/button/state/buttonPopoutInteractionOperations.js";
 import * as panelOwners from "./.compiled-button-system/button/state/panelOwnerButtonOperations.js";
 import * as windowThemes from "./.compiled-button-system/button/windows/buttonWindowThemeDocument.js";
+import * as groupedGeometry from "./.compiled-button-system/button/group/groupedWindowGeometry.js";
 import * as themeModel from "./.compiled-button-system/theme/themeModel.js";
 
 const source = readFileSync(new URL("../src/pages/installed-page/installedPageCoreBroker.ts", import.meta.url), "utf8");
@@ -25,6 +26,7 @@ function harness(hooks = {}) {
   let saves = 0;
   const commits = [];
   const windows = new Map();
+  const groupWindows = new Map();
   const drafts = new Map();
   const draftListeners = new Map();
   let storedPackage;
@@ -40,11 +42,16 @@ function harness(hooks = {}) {
     "../../button/state/buttonPopoutInteractionOperations": popoutOperations,
     "../../button/state/panelOwnerButtonOperations": panelOwners,
     "../../button/windows/buttonWindowThemeDocument": windowThemes,
+    "../../button/group/groupedWindowGeometry.js": groupedGeometry,
     "../../button/runtime/toolPackageMapping.js": mapping,
-    "../../lib/layoutSnapshots.js": { readRegisteredLayoutWindow: (label) => windows.get(label) },
+    "../../lib/layoutSnapshots.js": {
+      readRegisteredLayoutWindow: (label) => windows.get(label),
+      readProgramGroupWindow: (label) => groupWindows.get(label)
+    },
     "@tauri-apps/api/webviewWindow": {
-      WebviewWindow: { getAll: async () => [...windows.keys()].map((label) => ({
-        label, isVisible: async () => { await hooks.beforeVisibility?.(label); return true; }, isMinimized: async () => false
+      WebviewWindow: { getAll: async () => [...new Set([...windows.keys(), ...groupWindows.keys()])].map((label) => ({
+        label, isVisible: async () => { await hooks.beforeVisibility?.(label); return hooks.isVisible?.(label) ?? true; },
+        isMinimized: async () => hooks.isMinimized?.(label) ?? false, scaleFactor: async () => hooks.scaleFactor?.(label) ?? 1
       })) }
     },
     "@tauri-apps/api/window": {
@@ -95,7 +102,7 @@ function harness(hooks = {}) {
     { ...identity, ownerButtonId: `theme-${programName}`, programName }, "test",
     { kind: "core-action", capability: "button-theme.palette", options, payload }
   );
-  return { run, runForProgram, initial, commits, windows, drafts, get document() { return document; }, get saves() { return saves; } };
+  return { run, runForProgram, initial, commits, windows, groupWindows, drafts, get document() { return document; }, get saves() { return saves; } };
 }
 
 function addLivePopout(h, { collapsed = false, draftSessionId } = {}) {
@@ -144,6 +151,142 @@ function addLiveMember(h, id, y) {
   doc.surfaces.pop.placementIds.push(id);
   doc.popoutUnits.unit.memberPlacementIds.push(id);
 }
+
+test("grouped Pop-outs and Fans support scanning, color edits, and participation", async () => {
+  const h = harness({ scaleFactor: () => 1.5 });
+  addLivePopout(h);
+  addLiveMember(h, "bottom", 80);
+  h.windows.delete("live");
+  const doc = h.document;
+  doc.buttons.fanOwner = { ...doc.buttons.owner, id: "fanOwner", label: "Fan owner" };
+  doc.buttons.fanMember = { ...doc.buttons.owner, id: "fanMember", label: "Fan member" };
+  doc.placements.fanOwner = { ...doc.placements.owner, id: "fanOwner", buttonId: "fanOwner", surfaceId: "fan", x: 0, y: 0 };
+  doc.placements.fanMember = { ...doc.placements.owner, id: "fanMember", buttonId: "fanMember", surfaceId: "fan", x: 0, y: 40 };
+  doc.surfaces.fan = { ...doc.surfaces.pop, id: "fan", kind: "fan", placementIds: ["fanOwner", "fanMember"] };
+  doc.fanSetups.fan = { id: "fan", programName: "Blender", panelOwnerButtonId: "fanOwner", fanSurfaceId: "fan",
+    fanMemberPlacementIds: ["fanMember"], collapsedPanelOwnerBounds: { left: 300, top: 100, width: 30, height: 30 } };
+  h.groupWindows.set("blender-group", { programName: "Blender", entries: [
+    { kind: "button-popout", programName: "Blender", popoutUnitId: "unit", displayMode: "expanded", bounds: { Left: 0, Top: 100, Width: 200, Height: 200 } },
+    { kind: "button-fan", programName: "Blender", fanSetupId: "fan", bounds: { Left: 300, Top: 100, Width: 30, Height: 30 } },
+    { kind: "button-popout", programName: "Blender", popoutUnitId: "hidden-missing", hidden: true, bounds: { Left: 500, Top: 100, Width: 100, Height: 100 } },
+    { kind: "button-popout", programName: "Krita", popoutUnitId: "foreign-missing", bounds: { Left: 600, Top: 100, Width: 100, Height: 100 } }
+  ] });
+  const scan = await h.run("button-theme.palette", { operation: "scan", layoutGeometry: true });
+  assert.equal(scan.buttonCount, 4);
+  assert.match(scan.message, /1 open Blender Pop-out\/Fan window/);
+  assert.deepEqual(new Set(scan.placements.map(({ label }) => label)), new Set(["Tools", "bottom", "Fan owner", "Fan member"]));
+  assert.equal(new Set(scan.placements.map(({ placementId }) => placementId)).size, 4);
+  assert.equal(h.saves, 0, "discovery does not edit saved Buttons");
+  const fanOwner = scan.placements.find(({ label }) => label === "Fan owner");
+  const edited = await h.run("button-theme.palette", { operation: "edit" }, {
+    expectedRevision: scan.revision, edits: [{ placementId: fanOwner.placementId, color: "#123456" }]
+  });
+  assert.equal(h.document.programPopoutColorOverrides.fanOwner.surface, "#123456");
+  const locked = await h.run("button-theme.palette", { operation: "participation" }, {
+    expectedRevision: edited.revision, placementIds: [fanOwner.placementId], enabled: false
+  });
+  assert.equal(locked.placements.find(({ label }) => label === "Fan owner").enabled, false);
+  assert.ok(h.document.programPopoutThemeLocks.fanOwner);
+  h.groupWindows.get("blender-group").entries[1].hidden = true;
+  await assert.rejects(h.run("button-theme.palette", { operation: "participation" }, {
+    expectedRevision: locked.revision, placementIds: [fanOwner.placementId], enabled: true
+  }), /changed after the last scan/);
+  const rescanned = await h.run("button-theme.palette", { operation: "scan" });
+  assert.equal(rescanned.buttonCount, 2, "hidden grouped entries are excluded");
+});
+
+test("grouped settings-backed Pop-out edits and participation update the live draft", async () => {
+  const h = harness();
+  addLivePopout(h, { draftSessionId: "group-draft" });
+  h.windows.delete("live");
+  const draft = h.drafts.get("group-draft");
+  draft.buttons.transient = { ...draft.buttons.owner, id: "transient", label: "Draft only" };
+  draft.placements.transient = { ...draft.placements.owner, id: "transient", buttonId: "transient", y: 80 };
+  draft.surfaces.pop.placementIds.push("transient");
+  draft.popoutUnits.unit.memberPlacementIds.push("transient");
+  h.groupWindows.set("blender-group", { programName: "Blender", entries: [{
+    kind: "button-popout", programName: "Blender", popoutUnitId: "unit", displayMode: "expanded",
+    bounds: { Left: 0, Top: 100, Width: 200, Height: 200 },
+    settingsBacked: { draftSessionId: "group-draft", panelOwnerButtonId: "owner", settingsPath: "C:/settings.json", choiceId: "choice" }
+  }] });
+  const scan = await h.run("button-theme.palette", { operation: "scan" });
+  assert.equal(scan.buttonCount, 2);
+  const transient = scan.placements.find(({ label }) => label === "Draft only");
+  const edited = await h.run("button-theme.palette", { operation: "edit" }, {
+    expectedRevision: scan.revision, edits: [{ placementId: transient.placementId, color: "#456789" }]
+  });
+  assert.equal(h.drafts.get("group-draft").programPopoutColorOverrides.transient.surface, "#456789");
+  assert.equal(h.document.programPopoutColorOverrides?.transient, undefined);
+  await h.run("button-theme.palette", { operation: "participation" }, {
+    expectedRevision: edited.revision, placementIds: [transient.placementId], enabled: false
+  });
+  assert.ok(h.drafts.get("group-draft").programPopoutThemeLocks.transient);
+  assert.equal(h.document.programPopoutThemeLocks?.transient, undefined);
+});
+
+test("grouped and individual windows keep separate targets and use grouped physical geometry", async () => {
+  const monitorProbes = [];
+  const h = harness({ scaleFactor: () => 2, beforeMonitor: (x, y) => { monitorProbes.push([x, y]); } });
+  addLivePopout(h);
+  const doc = h.document;
+  doc.buttons.separate = { ...doc.buttons.owner, id: "separate", label: "Separate" };
+  doc.placements.separate = { ...doc.placements.owner, id: "separate", buttonId: "separate", surfaceId: "separate" };
+  doc.surfaces.separate = { ...doc.surfaces.pop, id: "separate", placementIds: ["separate"] };
+  doc.popoutUnits.separate = { ...doc.popoutUnits.unit, id: "separate", surfaceId: "separate", ownerPlacementId: "separate", ownerButtonId: "separate" };
+  h.windows.get("live").buttonPopoutUnitId = "separate";
+  h.groupWindows.set("blender-group", { programName: "Blender", entries: [{
+    kind: "button-popout", programName: "Blender", popoutUnitId: "unit", displayMode: "expanded",
+    bounds: { Left: 100, Top: 200, Width: 200, Height: 100 }
+  }] });
+  const scan = await h.run("button-theme.palette", { operation: "scan", layoutGeometry: true });
+  assert.equal(scan.buttonCount, 2);
+  assert.match(scan.message, /2 open Blender Pop-out\/Fan windows/);
+  assert.equal(new Set(scan.placements.map(({ placementId }) => placementId)).size, 2);
+  assert.notEqual(scan.placements[0].layoutGroup, scan.placements[1].layoutGroup);
+  assert.ok(monitorProbes.some(([x, y]) => x === 150 && y === 250),
+    "the grouped Pop-out uses its actual fitted physical frame at 200% scale");
+});
+
+test("hidden and minimized grouped windows do not contribute Buttons", async () => {
+  const h = harness({ isVisible: (label) => label !== "hidden", isMinimized: (label) => label === "minimized" });
+  addLivePopout(h);
+  h.windows.delete("live");
+  for (const label of ["hidden", "minimized"]) h.groupWindows.set(label, { programName: "Blender", entries: [{
+    kind: "button-popout", programName: "Blender", popoutUnitId: "unit", displayMode: "expanded",
+    bounds: { Left: 0, Top: 100, Width: 200, Height: 200 }
+  }] });
+  const scan = await h.run("button-theme.palette", { operation: "scan" });
+  assert.equal(scan.buttonCount, 0);
+  assert.match(scan.message, /No open Blender popped Buttons/);
+});
+
+test("grouped screen gradients match individual windows and respect unchecked Buttons", async () => {
+  const grouped = harness(), individual = harness();
+  for (const h of [grouped, individual]) {
+    addLivePopout(h);
+    addLiveMember(h, "bottom", 80);
+  }
+  grouped.windows.delete("live");
+  grouped.groupWindows.set("blender-group", { programName: "Blender", entries: [{
+    kind: "button-popout", programName: "Blender", popoutUnitId: "unit", displayMode: "expanded",
+    bounds: { Left: 0, Top: 100, Width: 200, Height: 200 }
+  }] });
+  const colors = (result) => Object.fromEntries(result.placements.map(({ label, color }) => [label, color]));
+  const groupedScan = await grouped.run("button-theme.palette", { operation: "scan" });
+  const individualScan = await individual.run("button-theme.palette", { operation: "scan" });
+  assert.deepEqual(colors(groupedScan), colors(individualScan));
+  const groupedBottom = groupedScan.placements.find(({ label }) => label === "bottom");
+  const locked = await grouped.run("button-theme.palette", { operation: "participation" }, {
+    expectedRevision: groupedScan.revision, placementIds: [groupedBottom.placementId], enabled: false
+  });
+  const lockedColor = locked.placements.find(({ label }) => label === "bottom").color;
+  const refilled = await grouped.run("button-theme.palette", { operation: "refill" }, {
+    colors: ["#FF0000", "#0000FF"], spread: 100, scatter: 0, seed: 0, screenTopToBottom: true
+  });
+  assert.equal(refilled.placements.find(({ label }) => label === "bottom").color, lockedColor);
+  assert.equal(refilled.placements.find(({ label }) => label === "bottom").enabled, false);
+  assert.notEqual(refilled.placements.find(({ label }) => label === "Tools").color, colors(groupedScan).Tools);
+});
 
 test("generic popped colors scope scans and edits to the selected program", async () => {
   const h = harness();

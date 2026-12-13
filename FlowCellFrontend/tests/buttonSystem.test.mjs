@@ -2794,7 +2794,8 @@ test("skin hover highlight follows the visual latch with a legacy placement fall
   assert.match(skinRenderer, /activeHighlightAmount: resolveButtonHighlightAmount\(\s*themeOverride\?\.activeHighlightAmount \?\? themeOverride\?\.highlightAmount/);
   assert.match(skinRenderer, /hoverGlowAmount: resolveButtonGlowAmount\(\s*themeOverride\?\.hoverGlowAmount \?\? themeOverride\?\.highlightAmount/);
   assert.match(skinRenderer, /activeGlowAmount: resolveButtonGlowAmount\(\s*themeOverride\?\.activeGlowAmount \?\? themeOverride\?\.highlightAmount/);
-  assert.match(skinRenderer, /filter: buttonHighlightFilter\(renderedVisual\)/);
+  // A one-color skin's lift is already in its fill color, so the filter keeps only glow.
+  assert.match(skinRenderer, /filter: buttonHighlightFilter\(renderedVisual, \{ brightness: !\(stateColors && skinStateColors\.liftsFillOnly\) \}\)/);
   assert.match(skinRenderer, /setBooleanAttribute\(host, "data-button-pointer-hover", rawHovered\)/);
   assert.match(skinRenderer, /data-button-skin-host="true"/);
   assert.match(skinRenderer, /data-button-theme-surface-fallback/);
@@ -2951,7 +2952,7 @@ test("skin active highlight is skin-owned, run-mode only, and stacks under hover
   assert.match(skinRenderer, /readButtonSkinHighlightOnActive\(skin\)/);
   assert.match(skinRenderer, /activeHighlighted: \(themeOverride\?\.activeEnabled \?\?/);
   assert.match(skinRenderer, /activeGlowHighlighted: \(themeOverride\?\.activeEnabled \?\?/);
-  assert.match(skinColors, /if \(args\.activeHighlighted && activeHighlightIntensity > 0\) \{\s*filters\.push\(`brightness/);
+  assert.match(skinColors, /if \(includeBrightness && args\.activeHighlighted && activeHighlightIntensity > 0\) \{\s*filters\.push\(`brightness/);
   // Both lifts belong to the latched visual snapshot, not to raw render state.
   assert.match(skinRenderer, /snapshot\.activeHighlighted,\r?\n\s*snapshot\.activeGlowHighlighted,\r?\n\s*snapshot\.hoverHighlightColor,\r?\n\s*snapshot\.activeHighlightColor,\r?\n\s*snapshot\.hoverHighlightAmount,\r?\n\s*snapshot\.activeHighlightAmount,\r?\n\s*snapshot\.hoverGlowAmount,\r?\n\s*snapshot\.activeGlowAmount,\r?\n\s*snapshot\.samplingState\.hovered/);
 });

@@ -1,0 +1,172 @@
+{
+    "assets":  {
+                   "static_background_path":  "oLittle galaxy .png",
+                   "theme_image_path":  "683633679_1391333963014432_929908766561595399_n.jpg"
+               },
+    "format":  "flowcell-tool-package/blender-theme/v1",
+    "name":  "Galaxy",
+    "savedAt":  "1792639413",
+    "values":  {
+                   "accent_text_hex":  "#FFA8D4",
+                   "control_text_hex":  "#B25B90",
+                   "controls_hex":  "#456ECD",
+                   "editor_background_hex":  "#2E213B",
+                   "grid_distance_m":  12.7,
+                   "grid_enabled":  false,
+                   "grid_far_spacing_m":  1,
+                   "grid_scale":  0.01,
+                   "grid_spacing_m":  0.001,
+                   "grid_subdivisions":  10,
+                   "header_text_hex":  "#D97CA5",
+                   "headers_hex":  "#181618",
+                   "highlights_hex":  "#9D9EA0",
+                   "popped_button_appearance":  {
+                                                    "placements":  [
+                                                                       {
+                                                                           "buttonId":  "button-child-button-migrated-5f436401f59609f1-74-6f-67-67-6c-65-5f-6c-69-76-65-4",
+                                                                           "lockedAppearance":  {
+                                                                                                    "activeColor":  "#FFFFFFCC",
+                                                                                                    "activeEnabled":  true,
+                                                                                                    "activeGlowAmount":  41.589423660990654,
+                                                                                                    "activeHighlightAmount":  252,
+                                                                                                    "colors":  {
+                                                                                                                   "surface":  "#000000",
+                                                                                                                   "text":  "#000000"
+                                                                                                               },
+                                                                                                    "hoverColor":  "#FFFFFFCC",
+                                                                                                    "hoverEnabled":  true,
+                                                                                                    "hoverGlowAmount":  56.71285044680543,
+                                                                                                    "hoverHighlightAmount":  161,
+                                                                                                    "idleColor":  "#FFFFFFCC",
+                                                                                                    "idleEnabled":  true,
+                                                                                                    "idleGlowAmount":  31.19206774574299,
+                                                                                                    "idleHighlightAmount":  38
+                                                                                                },
+                                                                           "placementId":  "placement-button-child-button-migrated-5f436401f59609f1-74-6f-67-67-6c-65-5f-6c-69-76-65-4",
+                                                                           "sourceReference":  {
+                                                                                                   "programId":  "blender",
+                                                                                                   "sourceId":  "blender.smart-axis",
+                                                                                                   "slot":  "toggle_live",
+                                                                                                   "surfaceKind":  "tool-set-popout"
+                                                                                               }
+                                                                       }
+                                                                   ],
+                                                    "version":  1
+                                                },
+                   "popped_button_settings":  {
+                                                  "activeColor":  "#FFFFFFCC",
+                                                  "activeEnabled":  true,
+                                                  "activeGlowAmount":  42,
+                                                  "activeHighlightAmount":  151,
+                                                  "angle":  0,
+                                                  "colors":  [
+                                                                 "#5D99F8",
+                                                                 "#2D43A2"
+                                                             ],
+                                                  "curve":  [
+                                                                {
+                                                                    "mode":  "auto",
+                                                                    "x":  0,
+                                                                    "y":  0
+                                                                },
+                                                                {
+                                                                    "mode":  "auto",
+                                                                    "x":  1,
+                                                                    "y":  1
+                                                                }
+                                                            ],
+                                                  "glowCurve":  [
+                                                                    {
+                                                                        "mode":  "auto",
+                                                                        "x":  0,
+                                                                        "y":  1
+                                                                    },
+                                                                    {
+                                                                        "mode":  "auto",
+                                                                        "x":  0.543,
+                                                                        "y":  0.796
+                                                                    },
+                                                                    {
+                                                                        "mode":  "auto",
+                                                                        "x":  0.7153,
+                                                                        "y":  0.1236
+                                                                    },
+                                                                    {
+                                                                        "mode":  "auto",
+                                                                        "x":  1,
+                                                                        "y":  0
+                                                                    }
+                                                                ],
+                                                  "glowScreenTopToBottom":  true,
+                                                  "highlightScreenTopToBottom":  true,
+                                                  "hoverColor":  "#FFFFFFCC",
+                                                  "hoverEnabled":  true,
+                                                  "hoverGlowAmount":  44,
+                                                  "hoverHighlightAmount":  66,
+                                                  "idleColor":  "#FFFFFFCC",
+                                                  "idleEnabled":  false,
+                                                  "idleGlowAmount":  0,
+                                                  "idleHighlightAmount":  0,
+                                                  "scatter":  26,
+                                                  "screenTopToBottom":  true,
+                                                  "seed":  35,
+                                                  "spread":  67,
+                                                  "textAngle":  0,
+                                                  "textColor":  "#000000",
+                                                  "textColors":  [
+                                                                     "#000000",
+                                                                     "#FFFFFF"
+                                                                 ],
+                                                  "textCurve":  [
+                                                                    {
+                                                                        "mode":  "auto",
+                                                                        "x":  0,
+                                                                        "y":  0
+                                                                    },
+                                                                    {
+                                                                        "mode":  "auto",
+                                                                        "x":  0.6312,
+                                                                        "y":  0
+                                                                    },
+                                                                    {
+                                                                        "mode":  "auto",
+                                                                        "x":  0.6332,
+                                                                        "y":  0.9505
+                                                                    },
+                                                                    {
+                                                                        "mode":  "auto",
+                                                                        "x":  1,
+                                                                        "y":  1
+                                                                    }
+                                                                ],
+                                                  "textScreenTopToBottom":  true,
+                                                  "version":  1
+                                              },
+                   "scene_hex":  "#221D22",
+                   "tabs_hex":  "#1F1E1E",
+                   "tabs_text_hex":  "#FFA3CD",
+                   "text_hex":  "#DFE3EC",
+                   "theme_palette_hexes":  [
+                                               "#1F1E1E",
+                                               "#383739",
+                                               "#534E54",
+                                               "#6B666D",
+                                               "#6A6D9A",
+                                               "#997855",
+                                               "#6A85C6",
+                                               "#9A8581",
+                                               "#C77A21",
+                                               "#9B9CB1",
+                                               "#C79A6B",
+                                               "#D99543",
+                                               "#C9AF99",
+                                               "#CACBCD"
+                                           ],
+                   "viewport_background_hex":  "#4B3417",
+                   "viewport_gradient_enabled":  false,
+                   "viewport_gradient_hex":  "#483E37",
+                   "visual_mode":  "dark",
+                   "static_background_path":  "oLittle galaxy .png",
+                   "theme_image_path":  "683633679_1391333963014432_929908766561595399_n.jpg"
+               }
+}

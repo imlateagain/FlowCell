@@ -216,6 +216,7 @@ const GRAY_COPY_PROPERTIES = new Set([
   "--flowcell-button-active-highlight-amount", "--flowcell-button-hover-glow-amount",
   "--flowcell-button-glow-idle", "--flowcell-button-idle-glow-amount",
   "--flowcell-button-glow-on-active",
+  "--flowcell-button-active-swap", "--flowcell-button-active-surface", "--flowcell-button-active-text",
   "--flowcell-button-shade-surface-face-light", "--flowcell-button-shade-surface-face-dark",
   "--flowcell-button-shade-text-dark", "--flowcell-button-shade-text-light",
   "--flowcell-sizing-default", "--flowcell-sizing-responsive"

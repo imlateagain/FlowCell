@@ -269,14 +269,17 @@ test("packaged legacy black appearance resolves by exact source and child slot o
   assert.throws(() => applyLegacyProgramAppearance(recipient.document, target, undefined, duplicate, [recipient.descriptor]), /duplicated placement/);
 });
 
-test("duplicate installed identities and incompatible versions fail closed without arbitrary selection", () => {
+test("themes match changed tool versions but reject incompatible slots and duplicate owners", () => {
   const donor = fixture();
   const theme = capturePortableTheme({ document: donor.document, descriptors: [donor.descriptor], target, name: "Example" });
   const recipient = fixture("recipient", "2.0.0");
-  const incompatible = planPortableThemeImport(recipient.document, theme, target, [recipient.descriptor]);
-  assert.match(incompatible.issues.join(" "), /requires version 1.0.0/);
-  assert.throws(() => applyPortableTheme(recipient.document, theme, incompatible), /requires version/);
-  recipient.descriptor.sourceVersion = "1.0.0";
+  const compatible = planPortableThemeImport(recipient.document, theme, target, [recipient.descriptor]);
+  assert.equal(compatible.dependencyOwners[theme.dependencies[0].id], "recipient");
+  assert.deepEqual(compatible.issues, []);
+  assert.doesNotThrow(() => applyPortableTheme(recipient.document, theme, compatible));
+  const incompatible = planPortableThemeImport(recipient.document, theme, target, [{ ...recipient.descriptor, slots: ["left"] }]);
+  assert.match(incompatible.issues.join(" "), /required tool type and command slots/);
+  assert.throws(() => applyPortableTheme(recipient.document, theme, incompatible), /required tool type and command slots/);
   const second = fixture("other");
   recipient.document.buttons.other = second.document.buttons.other;
   const ambiguous = planPortableThemeImport(recipient.document, theme, target, [recipient.descriptor, second.descriptor]);
@@ -742,4 +745,25 @@ test("Main host-owned controls round-trip by registered control keys without a s
   assert.deepEqual(plan.issues, []);
   assert.equal(Object.keys(plan.placementIds).length, 1);
   assert.doesNotThrow(() => applyPortableTheme(donor.document, theme, plan));
+});
+
+test("an older theme without Active settings opens with its own Active (follow the skin), never the previous theme's", () => {
+  const recipient = fixture();
+  const previous = { version: 1, colors: ["#E6E6E6"], spread: 100, scatter: 0, seed: 0, screenTopToBottom: true, textColor: "#191919",
+    hoverEnabled: true, activeEnabled: true, hoverColor: "#FFFFFFCC", activeColor: "#FFFFFFCC",
+    hoverHighlightAmount: 75, activeHighlightAmount: 661, hoverGlowAmount: 51, activeGlowAmount: 39, idleGlowAmount: 28,
+    activeFillColors: ["#ABABAB"], activeFillAngle: 0, activeFillScreenTopToBottom: true,
+    activeTextColors: ["#000000"], activeTextAngle: 0, activeTextScreenTopToBottom: true, activeSwap: false };
+  recipient.document.programPopoutThemes = { blender: previous };
+  const older = { version: 1, colors: ["#51B6CD", "#16404B"], spread: 100, scatter: 0, seed: 0, screenTopToBottom: true, textColor: "#FFFFFF",
+    hoverEnabled: true, activeEnabled: true, hoverColor: "#FFFFFFCC", activeColor: "#FFFFFFCC",
+    hoverHighlightAmount: 40, activeHighlightAmount: 80, hoverGlowAmount: 10, activeGlowAmount: 20 };
+  const opened = applyLegacyProgramAppearance(recipient.document, target, older, undefined, [recipient.descriptor]).document.programPopoutThemes.blender;
+  for (const key of ["activeFillColors", "activeFillAngle", "activeFillScreenTopToBottom", "activeTextColors", "activeTextAngle",
+    "activeTextScreenTopToBottom", "activeSwap"]) assert.equal(key in opened, false, key);
+  assert.deepEqual(opened.colors, ["#51B6CD", "#16404B"]);
+  assert.equal(opened.idleGlowAmount, 28, "other settings the older theme lacks still carry over as before");
+  const withActive = { ...older, activeFillColors: ["#AC0C0C"], activeSwap: true };
+  const own = applyLegacyProgramAppearance(recipient.document, target, withActive, undefined, [recipient.descriptor]).document.programPopoutThemes.blender;
+  assert.deepEqual([own.activeFillColors, own.activeSwap, "activeTextColors" in own], [["#AC0C0C"], true, false], "a theme's own Active is used as saved");
 });

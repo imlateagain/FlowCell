@@ -4,18 +4,21 @@
 
 FlowCell is a desktop app to fire scripts with buttons, macros, and hotkeys without digging through menus or using tiny buttons.
 
-It's a small control deck that only stays on top of its respective program.
+Its a small control deck that only stays on top of its respective program.
 
 ## Download Here
 
-[Download the latest FlowCell release](https://github.com/imlateagain/FlowCell/releases/latest).
+```text
+https://github.com/Keyslah/FlowCell/releases/latest
+```
 
-Download `Windows.FlowCell.installer.zip` and follow [SETUP.md](SETUP.md).
+Download `flowcellwindowsinstaller.zip`,. 
+Follow [SETUP.md](SETUP.md) 
 ## What It Is
 
-FlowCell has a React, TypeScript, and Vite frontend in [FlowCellFrontend](FlowCellFrontend/) running inside Tauri.
+FlowCell has a React, TypeScript, and Vite frontend in [FlowCellFrontend](FlowCellFrontend/) running inside Tauri. 
 
-The backend lives mainly in [flowcellbackend](flowcellbackend/): the PowerShell command host, AutoHotkey hotkey, launch helpers, logs, layouts, and local runtime state.
+The backend lives mainly in [flowcellbackend](flowcellbackend/): the PowerShell command host, AutoHotkey hotkey, launch helpers, logs, layouts, and local runtime state. 
 
 Requires [AutoHotkey V2](https://www.autohotkey.com/download/ahk-v2.exe). AutoHotkey is inside the generated release.
 
@@ -23,7 +26,7 @@ Requires [AutoHotkey V2](https://www.autohotkey.com/download/ahk-v2.exe). AutoHo
 
 
 ## Organization
-To use the files panel, you have to set up the file organizer with your filing system. 
+There is a file organizer to use the files panel.  
 
 [File organizer setup](docs/File%20organizer.md)
 

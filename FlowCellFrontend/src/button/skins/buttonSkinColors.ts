@@ -577,7 +577,7 @@ function buttonHighlightGlowColor(value: string | null, intensity: number): stri
  * states. Hover/active brightness and glow are independently scalable; active
  * remains stronger at the same percentage, and hover still stacks on it.
  */
-export function buttonHighlightFilter(args: {
+export interface ButtonHighlightFilterArgs {
   idleHighlighted?: boolean;
   idleGlowHighlighted?: boolean;
   idleHighlightColor?: string | null;
@@ -595,7 +595,46 @@ export function buttonHighlightFilter(args: {
   activeHighlightAmount?: number | null;
   hoverGlowAmount?: number | null;
   activeGlowAmount?: number | null;
-}): string | undefined {
+}
+
+/**
+ * The combined lift the highlight filter applies: Regular alone, or Active and
+ * Hover stacked. Brightness filters multiply, so the product is the same lift.
+ */
+/**
+ * The brightness a Button's highlights add. `activeLift: false` leaves out
+ * Active's own lift (a picked Active fill shows as picked); hover still counts.
+ */
+export function buttonHighlightBrightness(
+  args: ButtonHighlightFilterArgs,
+  options: { activeLift?: boolean } = {}
+): number {
+  const hoverGlowHighlighted = args.hoverGlowHighlighted ?? args.hoverHighlighted;
+  const idleGlowHighlighted = args.idleGlowHighlighted ?? args.idleHighlighted;
+  const activeGlowHighlighted = args.activeGlowHighlighted ?? args.activeHighlighted;
+  let brightness = 1;
+  if (args.idleHighlighted && !args.hoverHighlighted && !hoverGlowHighlighted && !args.activeHighlighted && !activeGlowHighlighted) {
+    const highlight = resolveButtonHighlightAmount(args.idleHighlightAmount ?? 0) / BUTTON_EFFECT_AMOUNT_REFERENCE;
+    if (highlight > 0) brightness *= 1 + 0.35 * highlight;
+  }
+  const activeHighlightIntensity = resolveButtonHighlightAmount(args.activeHighlightAmount ?? args.highlightAmount) / BUTTON_EFFECT_AMOUNT_REFERENCE;
+  const hoverHighlightIntensity = resolveButtonHighlightAmount(args.hoverHighlightAmount ?? args.highlightAmount) / BUTTON_EFFECT_AMOUNT_REFERENCE;
+  if (args.activeHighlighted && activeHighlightIntensity > 0 && options.activeLift !== false) {
+    brightness *= 1 + 0.5 * activeHighlightIntensity;
+  }
+  if (args.hoverHighlighted && hoverHighlightIntensity > 0) brightness *= 1 + 0.35 * hoverHighlightIntensity;
+  return brightness;
+}
+
+/**
+ * Glow is always part of the filter. Brightness is left out when the host lifts
+ * the skin's fill color itself, so the text keeps its own color.
+ */
+export function buttonHighlightFilter(
+  args: ButtonHighlightFilterArgs,
+  options: { brightness?: boolean } = {}
+): string | undefined {
+  const includeBrightness = options.brightness !== false;
   const hoverGlowHighlighted = args.hoverGlowHighlighted ?? args.hoverHighlighted;
   const idleGlowHighlighted = args.idleGlowHighlighted ?? args.idleHighlighted;
   const activeGlowHighlighted = args.activeGlowHighlighted ?? args.activeHighlighted;
@@ -616,15 +655,15 @@ export function buttonHighlightFilter(args: {
   if ((args.idleHighlighted || idleGlowHighlighted) && !args.hoverHighlighted && !hoverGlowHighlighted && !args.activeHighlighted && !activeGlowHighlighted) {
     const highlight = resolveButtonHighlightAmount(args.idleHighlightAmount ?? 0) / BUTTON_EFFECT_AMOUNT_REFERENCE;
     const glow = resolveButtonGlowAmount(args.idleGlowAmount ?? 0) / BUTTON_EFFECT_AMOUNT_REFERENCE;
-    if (args.idleHighlighted && highlight > 0) filters.push(`brightness(${highlightFilterNumber(1 + 0.35 * highlight)})`);
+    if (includeBrightness && args.idleHighlighted && highlight > 0) filters.push(`brightness(${highlightFilterNumber(1 + 0.35 * highlight)})`);
     if (idleGlowHighlighted && glow > 0) filters.push(
       `drop-shadow(0 0 ${highlightFilterNumber(2 + 14 * glow)}px ${buttonHighlightGlowColor(args.idleHighlightColor ?? null, glow)})`
     );
   }
-  if (args.activeHighlighted && activeHighlightIntensity > 0) {
+  if (includeBrightness && args.activeHighlighted && activeHighlightIntensity > 0) {
     filters.push(`brightness(${highlightFilterNumber(1 + 0.5 * activeHighlightIntensity)})`);
   }
-  if (args.hoverHighlighted && hoverHighlightIntensity > 0) {
+  if (includeBrightness && args.hoverHighlighted && hoverHighlightIntensity > 0) {
     filters.push(`brightness(${highlightFilterNumber(1 + 0.35 * hoverHighlightIntensity)})`);
   }
   if (activeGlowHighlighted && activeGlowIntensity > 0) {
@@ -640,6 +679,216 @@ export function buttonHighlightFilter(args: {
     );
   }
   return filters.length > 0 ? filters.join(" ") : undefined;
+}
+
+/** The normal readability minimum for text against its fill. */
+export const BUTTON_TEXT_MINIMUM_CONTRAST = 4.5;
+
+function relativeLuminance(color: ParsedColor): number {
+  const linear = (channel: number) => {
+    const value = channel / 255;
+    return value <= 0.04045 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4;
+  };
+  return 0.2126 * linear(color.red) + 0.7152 * linear(color.green) + 0.0722 * linear(color.blue);
+}
+
+function contrastRatio(first: ParsedColor, second: ParsedColor): number {
+  const [light, dark] = [relativeLuminance(first), relativeLuminance(second)].sort((a, b) => b - a);
+  return (light + 0.05) / (dark + 0.05);
+}
+
+/** WCAG contrast of two colors, ignoring alpha; null when either does not parse. */
+export function buttonColorContrast(first: string, second: string): number | null {
+  const left = parseColor(first);
+  const right = parseColor(second);
+  return left && right ? contrastRatio(left, right) : null;
+}
+
+/** Same arithmetic as CSS brightness() on sRGB channels; alpha is unchanged. */
+function liftedColor(color: ParsedColor, brightness: number): ParsedColor {
+  return {
+    red: clampByte(color.red * brightness),
+    green: clampByte(color.green * brightness),
+    blue: clampByte(color.blue * brightness),
+    alpha: color.alpha
+  };
+}
+
+function mixedColor(from: ParsedColor, to: ParsedColor, amount: number): ParsedColor {
+  return {
+    red: clampByte(from.red + (to.red - from.red) * amount),
+    green: clampByte(from.green + (to.green - from.green) * amount),
+    blue: clampByte(from.blue + (to.blue - from.blue) * amount),
+    alpha: from.alpha
+  };
+}
+
+const BLACK: ParsedColor = { red: 0, green: 0, blue: 0, alpha: 255 };
+const WHITE: ParsedColor = { red: 255, green: 255, blue: 255, alpha: 255 };
+
+/** Moves text toward black or white, keeping its hue, only as far as the bar needs. */
+function readableTextColor(text: ParsedColor, surface: ParsedColor, minimum: number): ParsedColor {
+  if (contrastRatio(text, surface) >= minimum) return text;
+  const darker = relativeLuminance(text) <= relativeLuminance(surface);
+  const ends = darker ? [BLACK, WHITE] : [WHITE, BLACK];
+  const end = ends.find((candidate) => contrastRatio(candidate, surface) >= minimum) ??
+    (contrastRatio(BLACK, surface) >= contrastRatio(WHITE, surface) ? BLACK : WHITE);
+  let low = 0;
+  let high = 1;
+  for (let step = 0; step < 24; step += 1) {
+    const middle = (low + high) / 2;
+    if (contrastRatio(mixedColor(text, end, middle), surface) >= minimum) high = middle;
+    else low = middle;
+  }
+  return mixedColor(text, end, high);
+}
+
+/** The largest lift up to the request that keeps the text at or above the bar. */
+function guardedLift(surface: ParsedColor, text: ParsedColor, brightness: number, minimum: number): number {
+  if (brightness <= 1 || contrastRatio(text, liftedColor(surface, brightness)) >= minimum) return brightness;
+  if (contrastRatio(text, surface) < minimum) return 1;
+  let low = 1;
+  let high = brightness;
+  for (let step = 0; step < 24; step += 1) {
+    const middle = (low + high) / 2;
+    if (contrastRatio(text, liftedColor(surface, middle)) >= minimum) low = middle;
+    else high = middle;
+  }
+  return low;
+}
+
+export interface ButtonStateColorInput {
+  /** The Button's Regular fill and text, after the theme and individual colors. */
+  surface: string;
+  text: string | null;
+  active: boolean;
+  activeSurface?: string | null;
+  activeText?: string | null;
+  activeSwap?: boolean;
+  /** The highlight lift to apply to the fill; 1 means none. */
+  brightness: number;
+}
+
+export interface ButtonStateColors {
+  surface: string;
+  text: string | null;
+  /** True when the guard had to move the text color to keep it readable. */
+  textAdjusted: boolean;
+}
+
+/**
+ * Active picks its own fill and text (each falls back to Regular), Swap trades
+ * them, and the highlight lifts only the fill. A picked Active text is used
+ * exactly as picked. Any other text never drops below 4.5:1, or below the
+ * Regular pair's own contrast when that is already lower.
+ */
+export function resolveButtonStateColors(input: ButtonStateColorInput): ButtonStateColors | null {
+  const regularSurface = parseColor(input.surface);
+  if (!regularSurface) return null;
+  const regularText = input.text ? parseColor(input.text) : null;
+  let surface = regularSurface;
+  let text = regularText;
+  let textPicked = false;
+  if (input.active) {
+    const pickedSurface = input.activeSurface ? parseColor(input.activeSurface) : null;
+    const pickedText = input.activeText ? parseColor(input.activeText) : null;
+    surface = pickedSurface ?? regularSurface;
+    text = pickedText ?? regularText;
+    // After Swap, the text is whatever Active's fill was.
+    textPicked = Boolean(input.activeSwap && text ? pickedSurface : pickedText);
+    if (input.activeSwap && text) {
+      const swappedText = { ...surface, alpha: text.alpha };
+      surface = { ...text, alpha: surface.alpha };
+      text = swappedText;
+    }
+  }
+  if (!text || !regularText) {
+    const lifted = input.brightness > 1 ? liftedColor(surface, input.brightness) : surface;
+    return { surface: colorText(lifted), text: text ? colorText(text) : null, textAdjusted: false };
+  }
+  const minimum = Math.min(BUTTON_TEXT_MINIMUM_CONTRAST, contrastRatio(regularText, regularSurface)) - 1e-9;
+  const readable = textPicked ? text : readableTextColor(text, surface, minimum);
+  const lift = guardedLift(surface, readable, input.brightness, minimum);
+  return {
+    surface: colorText(lift > 1 ? liftedColor(surface, lift) : surface),
+    text: colorText(readable),
+    textAdjusted: colorText(readable) !== colorText(text)
+  };
+}
+
+/**
+ * Theme Active colors own the Active look: once a theme uses an Active color,
+ * only its own Swap can trade them. The skin's Swap applies while it uses none.
+ */
+export function resolveButtonActiveSwap(
+  themeSwap: boolean | null | undefined,
+  themeUsesActiveColors: boolean,
+  skinSwap: boolean | null
+): boolean {
+  if (typeof themeSwap === "boolean") return themeSwap;
+  return themeUsesActiveColors ? false : skinSwap ?? false;
+}
+
+export const BUTTON_SKIN_ACTIVE_SWAP_VARIABLE = "--flowcell-button-active-swap";
+export const BUTTON_SKIN_ACTIVE_SURFACE_VARIABLE = "--flowcell-button-active-surface";
+export const BUTTON_SKIN_ACTIVE_TEXT_VARIABLE = "--flowcell-button-active-text";
+
+export function readButtonSkinActiveSwap(source: { base: string }): boolean | null {
+  return readButtonSkinHighlightFlag(source, BUTTON_SKIN_ACTIVE_SWAP_VARIABLE);
+}
+
+export function setButtonSkinActiveSwap(source: ButtonSkinSectionSource, enabled: boolean): ButtonSkinSectionSource {
+  return setButtonSkinHighlightFlag(source, BUTTON_SKIN_ACTIVE_SWAP_VARIABLE, enabled);
+}
+
+function activeColorVariable(role: "surface" | "text"): string {
+  return role === "surface" ? BUTTON_SKIN_ACTIVE_SURFACE_VARIABLE : BUTTON_SKIN_ACTIVE_TEXT_VARIABLE;
+}
+
+export function readButtonSkinActiveColor(source: { base: string }, role: "surface" | "text"): string | null {
+  const variable = activeColorVariable(role);
+  const ranges = cssValueRanges(source.base).filter((candidate) => candidate.property === variable);
+  const range = ranges[ranges.length - 1];
+  return range ? normalizeButtonSkinColor(source.base.slice(range.start, range.end)) : null;
+}
+
+/** Null removes the declaration, so Active falls back to the Regular color. */
+export function setButtonSkinActiveColor(
+  source: ButtonSkinSectionSource,
+  role: "surface" | "text",
+  color: string | null
+): ButtonSkinSectionSource {
+  const variable = activeColorVariable(role);
+  const replacement = color === null ? null : normalizeButtonSkinColor(color);
+  if (color !== null && !replacement) return source;
+  const matches = cssValueRanges(source.base).filter((candidate) => candidate.property === variable)
+    .sort((left, right) => right.start - left.start);
+  if (matches.length === 0) return replacement ? { ...source, base: `${variable}:${replacement};${source.base}` } : source;
+  let base = source.base;
+  for (const match of matches) {
+    base = replacement
+      ? `${base.slice(0, match.start)}${replacement}${base.slice(match.end)}`
+      : `${base.slice(0, match.declarationStart)}${base.slice(match.declarationEnd)}`;
+  }
+  return { ...source, base };
+}
+
+/** The skin's own Regular fill and text, as its Base declares them. */
+export function readButtonSkinRegularColors(source: ButtonSkinSectionSource): { surface: string | null; text: string | null } {
+  const profile = collectButtonSkinProfileColors(source);
+  const surface = profile.find(({ role }) => role === "surface") ?? profile.find(({ role }) => role === "primary");
+  const text = profile.find(({ role }) => role === "text")?.color ?? readButtonSkinTextColor(source);
+  return { surface: surface?.color ?? null, text };
+}
+
+/**
+ * A skin painted entirely by one fill color and its text gets the lift on the
+ * fill only. Skins with more colors (pictures, multi-part art) keep the filter.
+ */
+export function buttonSkinLiftsFillOnly(source: ButtonSkinSectionSource): boolean {
+  const roles = collectButtonSkinProfileColors(source).map(({ role }) => role);
+  const fills = roles.filter((role) => role === "surface" || role === "primary");
+  return fills.length === 1 && roles.every((role) => role === fills[0] || role === "text");
 }
 
 export function buttonSkinPickerColor(value: string): string {

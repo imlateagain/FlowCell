@@ -82,9 +82,9 @@ export async function reviewThemeContribution(
         issues.push(`Theme features require '${contribution.sourceId}'; the installed contribution is '${controller.sourceId}'.`);
         continue;
       }
-      if (contribution.sourceVersion && contribution.sourceVersion !== installed.sourceVersion) {
-        issues.push(`Theme features require version ${contribution.sourceVersion}; installed version is ${installed.sourceVersion ?? "unknown"}.`);
-      }
+      // A theme saved with another version of the same feature opens when its settings pass the
+      // installed feature's own check below; an exact version match would block every saved theme
+      // whenever the feature is updated.
       if (JSON.stringify([...contribution.assetFields].sort()) !== JSON.stringify([...installed.assetFields].sort())) {
         issues.push("The theme's asset declarations do not match the installed program contribution.");
       }

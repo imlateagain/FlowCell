@@ -645,6 +645,33 @@ triggers it. Neither lift changes `[data-core]` measurement or hit testing. Them
 overrides may also add an independent hover or active highlight color as a host
 drop-shadow without rewriting the assigned skin.
 
+The Skin Editor's `Active` section sets how the skin looks while its Button is
+Active: `Active Fill` and `Active Text` colors (`Use Regular` clears one, so
+Active uses the Regular color) and `Swap`, which trades the fill and text Active
+ends up with. They are recorded in Base as `--flowcell-button-active-surface`,
+`--flowcell-button-active-text` and `--flowcell-button-active-swap: 1|0` (not
+profile colors, so they never become Button Color pickers). `Preview Active` shows
+the Active look in the Button Text preview without changing the skin. Swap is never
+checked by default: Default Gray ships with no Active colors and no Swap, and a
+saved Default Gray that an earlier upgrade gave Swap loses it once
+(`defaultGrayActiveSwapOffV1`), after which a tick is kept. An Active Button whose
+theme and skin use no Active colors and no Swap keeps exactly the plain
+whole-Button highlight it always had. Theme Active settings
+win over the skin's; once a theme uses an Active color, the skin's Swap stops and
+only the theme's own Swap applies.
+
+A picked Active text is used exactly as picked, readable or not. Any other
+text always stays readable. On one-color skins (one Surface or Primary profile
+color plus at most Text, such as Default Gray) the highlight lifts only the fill
+color, never the text, and a picked Active fill (theme or skin, after Swap)
+shows as picked: Active's own lift leaves it alone, hover still lifts it; picture and multi-part skins (Main keys, Final Skull) keep
+the whole-Button brightness filter. For each Button, in every state, the bar is
+4.5:1 or the Regular pair's own contrast when that is lower: a lift stops where
+the text would drop below the bar, and Active colors already below it push the
+text's lightness toward black or white, keeping its hue, only as far as needed
+(only text that was not picked for Active).
+Regular colors are never moved.
+
 The Universal Theme Editor is a bulk appearance surface, not a second Button Editor.
 FlowCell Main scope targets its fixed rails/owners plus every program-panel Button
 surface rendered in Main, while excluding Pop/Fan surfaces; program scope targets

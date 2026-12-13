@@ -31,6 +31,42 @@ const blenderProgramManifest = JSON.parse(
 );
 
 const actionById = new Map(page.actions.map((action) => [action.id, action]));
+
+// Mirrors the host's request validation (installed_page.rs validate_json_schema_value_inner).
+const payloadSchemaViolations = [];
+function declaredPayloadViolation(schema, value, field) {
+  if (Array.isArray(schema.enum) && !schema.enum.some((entry) => JSON.stringify(entry) === JSON.stringify(value))) {
+    return `${field} is not one of the declared enum values.`;
+  }
+  const kinds = {
+    null: (v) => v === null, boolean: (v) => typeof v === "boolean", number: (v) => typeof v === "number",
+    integer: (v) => Number.isInteger(v), string: (v) => typeof v === "string",
+    object: (v) => Boolean(v) && typeof v === "object" && !Array.isArray(v), array: Array.isArray
+  };
+  if (typeof schema.type === "string" && !(kinds[schema.type]?.(value))) return `${field} must have JSON type '${schema.type}'.`;
+  if (schema.type === "object") {
+    const missing = (schema.required ?? []).find((name) => !Object.hasOwn(value, name));
+    if (missing) return `${field} is missing required property '${missing}'.`;
+    for (const [name, child] of Object.entries(value)) {
+      const childSchema = schema.properties?.[name] ??
+        (schema.additionalProperties && typeof schema.additionalProperties === "object" ? schema.additionalProperties : null);
+      if (childSchema) {
+        const problem = declaredPayloadViolation(childSchema, child, `${field}.${name}`);
+        if (problem) return problem;
+      } else if (schema.additionalProperties === false) {
+        return `${field} contains undeclared property '${name}'.`;
+      }
+    }
+  }
+  if (schema.items) {
+    if (!Array.isArray(value)) return `${field} must be an array.`;
+    for (const [index, item] of value.entries()) {
+      const problem = declaredPayloadViolation(schema.items, item, `${field}[${index}]`);
+      if (problem) return problem;
+    }
+  }
+  return null;
+}
 const fieldById = new Map(page.config.fields.map((field) => [field.id, field]));
 
 function collectStrings(value) {
@@ -107,6 +143,13 @@ async function renderThemePage(ownerState = {}, actionResponses = {}, embedded =
       themeLibrary: (action) => { root.libraryAction = action; },
       request: async (actionId, payload) => {
         requests.push({ actionId, payload });
+        // The host rejects payloads its declared request schema does not allow.
+        const declared = actionById.get(actionId)?.requestSchema;
+        const violation = declared ? declaredPayloadViolation(declared, plain(payload ?? {}), "Installed page action payload") : null;
+        if (violation) {
+          payloadSchemaViolations.push(`${actionId}: ${violation}`);
+          throw new Error(violation);
+        }
         if (actionId === page.config.actions.state.read) return { state: ownerState };
         if (actionId === "button-theme.scan" && !(actionId in actionResponses)) {
           const stored = ownerState.buttonTheme || {};
@@ -386,7 +429,7 @@ test("theme roles and gradient stops use the original native color popups for nu
 test("Theme is default-selected through the ordinary bundled script lifecycle", () => {
   const contribution = blenderProgramManifest.bundledSources.find(({ id }) => id === "blender.theme");
   assert.ok(contribution);
-  assert.equal(contribution.version, "3.1.10");
+  assert.equal(contribution.version, "3.1.17");
   assert.equal(contribution.sourcePath, "Blender Git Scripts/Toolsets/theme");
   assert.equal(contribution.importKind, "script");
   assert.equal(contribution.installOnAdd, true);
@@ -1533,8 +1576,8 @@ test("every rendered Theme button restores an explanatory tooltip", async () => 
 
   const root = await renderThemePage();
   const buttons = root.querySelectorAll("button");
-  // Grid visibility and spacing apply directly through their inputs.
-  assert.equal(buttons.length, 28 + 5 + 2 * 18 + 2 * 19 + page.config.roles.length + page.config.environment.valueFields.length);
+  // Grid visibility and spacing apply directly through their inputs; 5 popped Button sections have Reset Defaults.
+  assert.equal(buttons.length, 28 + 5 + 5 + 2 * 18 + 2 * 19 + 2 + 2 * 18 + page.config.roles.length + page.config.environment.valueFields.length);
   assert.deepEqual(
     buttons.flatMap((button, index) => button.title.trim() ? [] : [`${index}: ${button.textContent}`]),
     []
@@ -1547,11 +1590,11 @@ test("every rendered Theme button restores an explanatory tooltip", async () => 
   );
   const checkboxes = root.querySelectorAll("input").filter((input) => input.type === "checkbox");
   const gradientRole = root.querySelectorAll("div").find((node) => node.title === "Gradient 2");
-  assert.equal(checkboxes.length, 15);
+  assert.equal(checkboxes.length, 20, "Active adds Swap and a Use and Whole Layout box for each of its colors");
   assert.ok(gradientRole);
   assert.equal(gradientRole.querySelectorAll("input").filter((input) => input.type === "checkbox").length, 1);
   assert.equal(
-    root.querySelectorAll("span").filter((node) => node.textContent === "Whole Layout").length === 4,
+    root.querySelectorAll("span").filter((node) => node.textContent === "Whole Layout").length === 6,
     true
   );
   assert.equal(root.querySelectorAll("span").some((node) => node.textContent === page.config.gradient.label), false);
@@ -2024,7 +2067,10 @@ test("packages declare only portable popped settings, without placement identity
   const schema = settingsAction.requestSchema.properties.settings;
   const shapeKeys = ["angle", "curve", "textAngle", "textColors", "textCurve", "textScreenTopToBottom",
     "highlightCurve", "activeHighlightCurve", "highlightAngle", "highlightScreenTopToBottom",
-    "glowCurve", "activeGlowCurve", "hoverGlowCurve", "glowAngle", "glowScreenTopToBottom"];
+    "glowCurve", "activeGlowCurve", "hoverGlowCurve", "glowAngle", "glowScreenTopToBottom",
+    // Optional Active settings; leaving them out follows each Button's skin.
+    "activeFillColors", "activeFillAngle", "activeFillCurve", "activeFillScreenTopToBottom",
+    "activeTextColors", "activeTextAngle", "activeTextCurve", "activeTextScreenTopToBottom", "activeSwap"];
   assert.deepEqual(Object.keys(schema.properties).sort(), [...Object.keys(poppedSettings()), ...shapeKeys].sort());
   assert.deepEqual([...schema.required].sort(), Object.keys(poppedSettings()).filter((key) => !key.startsWith("idle")).sort(), "older packages stay valid");
   assert.deepEqual(schema.properties.curve.items.properties.mode.enum, ["auto", "corner", "aligned", "free"]);
@@ -2342,6 +2388,7 @@ test("a locked legacy package switch preserves every staged appearance control w
   });
   const expected = { colors: stagedColors, gradientColorCount: 3, screenTopToBottom: false, ...stagedControls };
   assert.deepEqual(appearance(), expected);
+  await root.flushTimers(); // live amount saves finish before the switch is watched
   root.requests.length = 0;
   await clickPageButton(root, "Next");
   assert.deepEqual(appearance(), expected);
@@ -2793,6 +2840,136 @@ test("effect tabs share edits only between checked states and preserve unchecked
   assert.equal(staged.activeGlowCurve.at(-1).y, 0);
   assert.equal(toolButton(panel, "Regular Glow curve")["aria-selected"], "true");
   assert.equal(toolButton(panel, "Hover Glow curve")["aria-selected"], "false");
+});
+
+test("each Popped Button section's Reset Defaults restores only its own controls to Default Gray; only the amounts reach the Buttons at once", async () => {
+  let live = poppedSettings({ textColors: ["#FF0000", "#00FF00"], textColor: "#FF0000", textAngle: 45, highlightAngle: 30, glowAngle: 60 });
+  const root = await renderThemePage({}, {
+    "button-theme.settings": (payload) => {
+      if (payload.settings) live = plain(payload.settings);
+      return { settings: live, configured: true };
+    },
+    "button-theme.refill": () => ({})
+  });
+  const gray = "#E6E6E6";
+  const full = [{ x: 0, y: 1, mode: "auto" }, { x: 1, y: 1, mode: "auto" }];
+  const state = async () => {
+    await root.flushTimers();
+    return plain(root.requests.filter(({ actionId }) => actionId === page.config.actions.state.write).at(-1).payload.state.buttonTheme);
+  };
+  const buttonWrites = () => root.requests.filter(({ actionId, payload }) =>
+    ["button-theme.refill", "button-theme.apply", "button-theme.edit"].includes(actionId) ||
+    (actionId === "button-theme.settings" && payload.settings)).length;
+  for (const [channel, label] of [["fill", "Button Fill"], ["text", "Button Text"], ["highlight", "Highlight"], ["glow", "Glow"]]) {
+    assert.equal(toolButton(channelBox(root, channel), `Reset ${label} defaults`).textContent, "Reset Defaults");
+  }
+  assert.ok(toolButton(root, "Reset Highlights and Glow defaults"));
+  toolButton(channelBox(root, "highlight"), "Peak curve").click();
+  const activeLink = labelledInput(channelBox(root, "glow"), "Link Active Glow curve");
+  activeLink.checked = false;
+  dispatch(activeLink, "change");
+  toolButton(channelBox(root, "glow"), "Linear curve").click();
+  const writesBefore = buttonWrites();
+
+  toolButton(channelBox(root, "fill"), "Reset Button Fill defaults").click();
+  let staged = await state();
+  assert.deepEqual(channelStops(root, "fill").map(({ value }) => value), Array(5).fill(gray));
+  assert.equal(labelledInput(channelBox(root, "fill"), "Gradient Colors").value, "5");
+  assert.equal(poppedControl(root, "spread").value, "100");
+  assert.equal(poppedControl(root, "scatter").value, "20");
+  assert.deepEqual([staged.topColor, staged.bottomColor, staged.seed, staged.angle, staged.screenTopToBottom], [gray, gray, 1, 0, true]);
+  assert.deepEqual(staged.curve, LINEAR_CURVE);
+  assert.deepEqual(channelStops(root, "text").map(({ value }) => value), ["#FF0000", "#00FF00"], "Fill leaves Text alone");
+  assert.equal(staged.textAngle, 45);
+  assert.equal(staged.highlightCurve.length, 3, "Fill leaves the Highlight curve alone");
+  assert.equal(poppedControl(root, "activeHighlightAmount").value, "95", "Fill leaves the amounts alone");
+
+  toolButton(channelBox(root, "text"), "Reset Button Text defaults").click();
+  staged = await state();
+  assert.deepEqual(channelStops(root, "text").map(({ value }) => value), ["#191919"]);
+  assert.deepEqual([staged.textColor, staged.textAngle, staged.textScreenTopToBottom], ["#191919", 0, true]);
+  assert.deepEqual(staged.textCurve, LINEAR_CURVE);
+  assert.deepEqual(staged.gradientColors, Array(5).fill(gray));
+
+  toolButton(channelBox(root, "highlight"), "Reset Highlight defaults").click();
+  staged = await state();
+  assert.deepEqual([staged.highlightCurve, staged.activeHighlightCurve], [full, full]);
+  assert.equal(staged.highlightAngle, 0);
+  assert.equal(staged.glowAngle, 60, "Highlight leaves Glow alone");
+  assert.deepEqual(staged.glowCurve, LINEAR_CURVE);
+  assert.equal(labelledInput(channelBox(root, "glow"), "Link Active Glow curve").checked, false);
+
+  toolButton(root, "Reset Highlights and Glow defaults").click();
+  staged = await state();
+  assert.deepEqual(
+    ["idle", "hover", "active"].map((prefix) => [staged[`${prefix}Enabled`], staged[`${prefix}Color`], staged[`${prefix}HighlightAmount`], staged[`${prefix}GlowAmount`]]),
+    [[true, "#FFFFFFCC", 0, 28], [true, "#FFFFFFCC", 75, 51], [true, "#FFFFFFCC", 661, 39]]
+  );
+  assert.equal(poppedControl(root, "hoverGlowAmount").value, "51");
+  assert.equal(poppedControl(root, "idleEnabled").checked, true);
+  assert.deepEqual(staged.glowCurve, LINEAR_CURVE, "amounts leave the curves alone");
+  const liveWrite = root.requests.filter(({ actionId, payload }) => actionId === "button-theme.settings" && payload.settings).at(-1);
+  assert.equal(buttonWrites(), writesBefore + 1, "the amounts' Reset Defaults updates the Buttons at once");
+  assert.deepEqual(["idle", "hover", "active"].map((prefix) => [liveWrite.payload.settings[`${prefix}HighlightAmount`], liveWrite.payload.settings[`${prefix}GlowAmount`]]),
+    [[0, 28], [75, 51], [661, 39]]);
+  assert.deepEqual(plain(liveWrite.payload.settings.glowCurve), LINEAR_CURVE, "live amounts go through the curves shown in the editors");
+
+  toolButton(channelBox(root, "glow"), "Reset Glow defaults").click();
+  staged = await state();
+  assert.deepEqual([staged.glowCurve, staged.activeGlowCurve, staged.hoverGlowCurve], [full, full, full]);
+  assert.deepEqual([staged.glowAngle, staged.glowScreenTopToBottom], [0, true]);
+  assert.equal(labelledInput(channelBox(root, "glow"), "Link Active Glow curve").checked, true);
+  assert.deepEqual(staged.effectCurveEditors.glow.linked, { regular: true, active: true, hover: true });
+  assert.equal(buttonWrites(), writesBefore + 1, "Reset Defaults changes only the page controls, except the live amounts");
+  assert.deepEqual(live.colors, poppedSettings().colors);
+
+  await clickPageButton(root, "Apply Button Fill");
+  assert.deepEqual(plain(root.requests.filter(({ actionId }) => actionId === "button-theme.refill").at(-1).payload.colors), Array(5).fill(gray));
+  await clickPageButton(root, "Apply Button Text");
+  assert.equal(live.textColor, "#191919");
+  assert.equal(Object.hasOwn(live, "textColors"), false);
+});
+
+// The saved "Default Gray" Blender theme: Blender 5.2's factory colors (Outliner at its factory
+// background) and the gray baseline that every Popped Button Colors Reset Defaults restores.
+const DEFAULT_GRAY_THEME_VALUES = {
+  ...JSON.parse('{"accent_text_hex":"#E6E6E6","control_text_hex":"#E6E6E6","controls_hex":"#545454","editor_background_hex":"#3D3D3D","grid_distance_m":5,"grid_enabled":true,"grid_far_spacing_m":1,"grid_scale":0.01,"grid_spacing_m":1,"grid_subdivisions":10,"header_text_hex":"#E6E6E6","headers_hex":"#3D3D3D","highlights_hex":"#1D314D","outliner_active_hex":"#334D80","outliner_active_text_hex":"#FFAF29","outliner_selected_hex":"#1D314D","outliner_selected_text_hex":"#E96A00","popped_button_appearance":{"placements":[],"version":1},"scene_hex":"#282828","search_field_text_hex":"#E6E6E6","static_background_path":"","tabs_hex":"#1D1D1D","tabs_text_hex":"#989898","text_hex":"#E6E6E6","theme_image_path":"","theme_palette_hexes":[],"viewport_background_hex":"#303030","viewport_gradient_enabled":false,"viewport_gradient_hex":"#3D3D3D","visual_mode":"dark"}'),
+  popped_button_settings: JSON.parse('{"activeColor":"#FFFFFFCC","activeEnabled":true,"activeGlowAmount":39,"activeHighlightAmount":661,"angle":0,"colors":["#E6E6E6","#E6E6E6","#E6E6E6","#E6E6E6","#E6E6E6"],"curve":[{"mode":"auto","x":0,"y":0},{"mode":"auto","x":1,"y":1}],"glowScreenTopToBottom":true,"highlightScreenTopToBottom":true,"hoverColor":"#FFFFFFCC","hoverEnabled":true,"hoverGlowAmount":51,"hoverHighlightAmount":75,"idleColor":"#FFFFFFCC","idleEnabled":true,"idleGlowAmount":28,"idleHighlightAmount":0,"scatter":20,"screenTopToBottom":true,"seed":1,"spread":100,"textAngle":0,"textColor":"#191919","textCurve":[{"mode":"auto","x":0,"y":0},{"mode":"auto","x":1,"y":1}],"textScreenTopToBottom":true,"version":1}')
+};
+
+test("opening the Default Gray theme stages what Reset Defaults gives and sends Blender's factory gray", async () => {
+  const declared = actionById.get("theme.package.open").handler.options.valueFields;
+  assert.deepEqual(Object.keys(DEFAULT_GRAY_THEME_VALUES).filter((key) => !declared.includes(key)), [], "every value is a declared theme field");
+  const stagedAppearance = async (root) => {
+    await root.flushTimers();
+    return plain(root.requests.filter(({ actionId }) => actionId === page.config.actions.state.write).at(-1).payload.state.buttonTheme);
+  };
+  const echo = { "button-theme.settings": (payload) => ({ settings: payload.settings || poppedSettings(), configured: true }) };
+  const opened = await renderThemePage({}, { ...echo,
+    "theme.package.next": { selected: true, fieldPatch: DEFAULT_GRAY_THEME_VALUES, packagePath: "C:\\Themes\\Default_Gray\\Default_Gray.flowcell-theme-pack.json", packageName: "Default Gray" }
+  });
+  opened.requests.length = 0;
+  await clickPageButton(opened, "Next");
+  assert.equal(opened.status.dataset.kind, "success");
+  const applied = opened.requests.find(({ actionId, payload }) => actionId === "button-theme.settings" && payload.settings).payload;
+  assert.deepEqual(plain(applied.settings), DEFAULT_GRAY_THEME_VALUES.popped_button_settings);
+  assert.equal(applied.resetOverrides, true, "opening clears individual Button colors; unchecked Buttons keep their own look");
+  assert.deepEqual(plain(applied.buttonAppearance), { placements: [], version: 1 });
+  const blender = opened.requests.find(({ actionId }) => actionId === "theme.apply").payload;
+  for (const key of ["tabs_hex", "headers_hex", "editor_background_hex", "scene_hex", "controls_hex", "viewport_background_hex"]) {
+    assert.equal(blender[key], DEFAULT_GRAY_THEME_VALUES[key], key);
+  }
+  assert.equal(opened.requests.some(({ actionId }) => actionId === "picture.clear"), true, "Default Gray has no picture");
+
+  const reset = await renderThemePage({}, echo);
+  for (const label of ["Button Fill", "Button Text", "Highlight", "Glow", "Highlights and Glow"]) toolButton(reset, `Reset ${label} defaults`).click();
+  const [fromTheme, fromReset] = [await stagedAppearance(opened), await stagedAppearance(reset)];
+  const keys = ["gradientColors", "gradientColorCount", "spread", "scatter", "seed", "angle", "curve", "screenTopToBottom",
+    "textColor", "textColors", "textAngle", "textCurve", "textScreenTopToBottom",
+    "highlightCurve", "activeHighlightCurve", "highlightAngle", "highlightScreenTopToBottom",
+    "glowCurve", "activeGlowCurve", "hoverGlowCurve", "glowAngle", "glowScreenTopToBottom",
+    ...["idle", "hover", "active"].flatMap((state) => ["Enabled", "Color", "HighlightAmount", "GlowAmount"].map((suffix) => `${state}${suffix}`))];
+  assert.deepEqual(Object.fromEntries(keys.map((key) => [key, fromTheme[key]])), Object.fromEntries(keys.map((key) => [key, fromReset[key]])));
 });
 
 test("independent state curves apply, save and reopen with exact state amounts and page link choices", async () => {
@@ -3281,4 +3458,110 @@ test("embedded failed bundle restores staged fields and reports unconfirmed resu
     assert.equal((await root.themeRequest("capture")).fields.tabs_hex, unknown ? "#123456" : "#111111");
     if (unknown) assert.match(root.status.textContent, /could not be confirmed/);
   }
+});
+
+test("the Active section applies used colors and Swap together; unused colors follow the skin and Reset Defaults restores Default Gray's Active", async () => {
+  let live = poppedSettings();
+  const root = await renderThemePage({}, {
+    "button-theme.settings": (payload) => {
+      if (payload.settings) live = plain(payload.settings);
+      return { settings: live, configured: true };
+    }
+  });
+  const activeBox = () => root.querySelectorAll("section").find((node) => classes(node).includes("button-theme-active"));
+  assert.equal(labelledInput(activeBox(), "Active Swap").indeterminate, true, "Swap starts following the skin");
+  assert.equal(labelledInput(channelBox(root, "activeFill"), "Use Active Fill").checked, false);
+  assert.equal(labelledInput(channelBox(root, "activeText"), "Use Active Text").checked, false);
+
+  setInput(channelStops(root, "activeText")[0], "#FFCC00", "input");
+  assert.equal(labelledInput(channelBox(root, "activeText"), "Use Active Text").checked, true, "picking a color uses it");
+  assert.equal(labelledInput(activeBox(), "Active Swap").indeterminate, false, "a used Active color turns the skin's Swap off");
+  assert.equal(labelledInput(activeBox(), "Active Swap").checked, false);
+  const swap = labelledInput(activeBox(), "Active Swap");
+  swap.checked = true;
+  dispatch(swap, "change");
+  assert.equal(root.requests.some(({ actionId, payload }) => actionId === "button-theme.settings" && payload.settings), false,
+    "Active waits for its Apply");
+  await clickPageButton(root, "Apply Active");
+  await root.flushTimers();
+  assert.deepEqual(live.activeTextColors, ["#FFCC00"]);
+  assert.equal(live.activeTextScreenTopToBottom, true);
+  assert.equal(live.activeSwap, true, "colors and Swap combine");
+  assert.equal(live.activeFillColors, undefined, "an unused channel follows each Button's skin");
+
+  await clickPageButton(root, "Apply Text Gradient");
+  await root.flushTimers();
+  assert.deepEqual(live.activeTextColors, ["#FFCC00"], "applying Text keeps the Buttons' Active colors");
+  assert.equal(live.activeSwap, true);
+
+  toolButton(activeBox(), "Reset Active defaults").click();
+  assert.equal(labelledInput(activeBox(), "Active Swap").indeterminate, false);
+  assert.equal(labelledInput(activeBox(), "Active Swap").checked, false);
+  assert.equal(labelledInput(channelBox(root, "activeFill"), "Use Active Fill").checked, true);
+  assert.equal(labelledInput(channelBox(root, "activeText"), "Use Active Text").checked, true);
+  await clickPageButton(root, "Apply Active");
+  await root.flushTimers();
+  assert.deepEqual([live.activeFillColors, live.activeTextColors, live.activeSwap], [["#ABABAB"], ["#000000"], false],
+    "Reset Defaults restores Default Gray's shipped Active");
+});
+
+async function settleLive(root) {
+  for (let step = 0; step < 40; step += 1) await new Promise((resolve) => setImmediate(resolve));
+  await root.flushTimers();
+}
+
+test("Highlights and Glow amounts reach the Buttons as they change, through the shown curves, one save at a time", async () => {
+  let live = poppedSettings();
+  let inFlight = 0;
+  let mostInFlight = 0;
+  const writes = [];
+  const root = await renderThemePage({}, {
+    "button-theme.settings": async (payload) => {
+      if (payload.settings) {
+        inFlight += 1;
+        mostInFlight = Math.max(mostInFlight, inFlight);
+        await new Promise((resolve) => setImmediate(resolve));
+        writes.push(plain(payload.settings));
+        live = plain(payload.settings);
+        inFlight -= 1;
+      }
+      return { settings: live, configured: true };
+    }
+  });
+  toolButton(channelBox(root, "highlight"), "Peak curve").click();
+  const slider = poppedControl(root, "hoverGlowAmount");
+  for (const value of [20, 30, 40, 50]) setInput(slider, value, "input");
+  await settleLive(root);
+  assert.equal(mostInFlight, 1, "one save at a time");
+  assert.ok(writes.length >= 1 && writes.length < 4, `drag steps coalesce (${writes.length} saves)`);
+  assert.equal(live.hoverGlowAmount, 50, "the latest value wins");
+  assert.equal(live.highlightCurve.length, 3, "the curve shown in the Highlight editor filters the amounts");
+  assert.equal(slider.disabled, false, "the page never locks while amounts save");
+  const saved = writes.length;
+  setInput(slider, 50, "change");
+  await settleLive(root);
+  assert.equal(writes.length, saved, "a release with nothing new saves nothing");
+
+  const enabled = poppedControl(root, "activeEnabled");
+  enabled.checked = false;
+  dispatch(enabled, "change");
+  await settleLive(root);
+  assert.equal(live.activeEnabled, false, "Enabled boxes are live too");
+});
+
+test("every request the page sent in these tests matched its declared request schema", () => {
+  assert.deepEqual(payloadSchemaViolations, []);
+});
+
+test("Reverse Colors with one color is disabled as nothing to do, not shown busy", async () => {
+  const root = await renderThemePage({}, {
+    "button-theme.settings": () => ({ settings: poppedSettings({ textColors: ["#445566"] }), configured: true })
+  });
+  for (const channel of ["text", "activeFill", "activeText"]) {
+    const reverse = toolButton(channelBox(root, channel), "Reverse Colors");
+    assert.equal(reverse.disabled, true, channel);
+    assert.equal(reverse.dataset.curveDisabled, "true", channel);
+    assert.match(reverse.title, /Needs two or more colors/);
+  }
+  assert.match(pageCss, /button\[data-curve-disabled="true"\]:disabled \{\s*cursor: not-allowed;/);
 });

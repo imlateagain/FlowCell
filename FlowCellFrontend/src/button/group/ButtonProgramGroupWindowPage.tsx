@@ -363,14 +363,27 @@ export default function ButtonProgramGroupWindowPage({ context }: ButtonProgramG
     void setButtonFanExpanded(anyFanOpen).catch(() => {});
   }, [fanRaiseSignature, anyFanClosing, canvasReady]);
 
+  const setHoveredEntry = (entry: string | null) => {
+    const previous = hoveredEntry.current;
+    hoveredEntry.current = entry;
+    if (previous !== entry && previous !== null) {
+      const view = views.find((candidate) => candidate.key === previous);
+      if (view && (view.kind === "button-fan"
+        ? view.setup.closeRule === "hover-out"
+        : view.collapsible && view.unit.closeRule === "hover-out")) {
+        leaveFan(previous, view.initial, view.animated);
+      }
+    }
+    if (entry) cancelClose(entry);
+  };
+
   useNativeButtonHitboxes({
     rootRef,
     onButtonHoverChange: (target) => {
       const entry = target
         ? [...entryElements.current].find(([, element]) => element.contains(target))?.[0] ?? null
         : null;
-      hoveredEntry.current = entry;
-      if (entry) cancelClose(entry);
+      setHoveredEntry(entry);
       // An entry closed by its owner reopens on hover only after the pointer
       // has left that entry's Buttons.
       for (const key of suppressReopen.current) {
@@ -434,7 +447,7 @@ export default function ButtonProgramGroupWindowPage({ context }: ButtonProgramG
                     } catch (resolveError) { console.error("Grouped Pop-out could not resolve its tool set.", resolveError); }
                   } else void activate(button);
                 }}
-                onHoverStart={() => { cancelClose(key); if (collapsible && unit.openRule === "hover" && !suppressReopen.current.has(key)) updateFan(key, initial, animated, (current) => hoverFan(current, true)); }}
+                onHoverStart={() => { setHoveredEntry(key); if (collapsible && unit.openRule === "hover" && !suppressReopen.current.has(key)) updateFan(key, initial, animated, (current) => hoverFan(current, true)); }}
                 onHoverEnd={() => { if (collapsible && unit.closeRule === "hover-out") leaveFan(key, initial, animated); }}
                 onHoverCancel={() => { if (collapsible && unit.closeRule === "hover-out") leaveFan(key, initial, animated); }}
                 onRequestInlineEditorFocus={requestInlineEditorFocus}
@@ -456,7 +469,7 @@ export default function ButtonProgramGroupWindowPage({ context }: ButtonProgramG
               onMotionComplete={motionCompleteHandler(key)}
               surfaceEnvelope={view.geometry.surfaceEnvelope}
               onOwnerActivate={() => { cancelClose(key); if (state.fan.pinned) suppressReopen.current.add(key); updateFan(key, initial, animated, toggleFanPin); }}
-              onHoverStart={() => { cancelClose(key); if (setup.openRule === "hover" && !suppressReopen.current.has(key)) updateFan(key, initial, animated, (current) => hoverFan(current, true)); }}
+              onHoverStart={() => { setHoveredEntry(key); if (setup.openRule === "hover" && !suppressReopen.current.has(key)) updateFan(key, initial, animated, (current) => hoverFan(current, true)); }}
               onHoverEnd={() => { if (setup.closeRule === "hover-out") leaveFan(key, initial, animated); }}
               onHoverCancel={() => { if (setup.closeRule === "hover-out") leaveFan(key, initial, animated); }}
             />

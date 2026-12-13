@@ -44,13 +44,18 @@ import {
   buttonSkinPickerColor,
   collectButtonSkinProfileColors,
   normalizeButtonSkinColor,
+  readButtonSkinActiveColor,
+  readButtonSkinActiveSwap,
   readButtonSkinEffectAmount,
   readButtonSkinGlowOnHover,
   readButtonSkinGlowIdle,
   readButtonSkinGlowOnActive,
   readButtonSkinHighlightOnActive,
   readButtonSkinHighlightOnHover,
+  readButtonSkinRegularColors,
   readButtonSkinTextColor,
+  setButtonSkinActiveColor,
+  setButtonSkinActiveSwap,
   setButtonSkinHighlightOnActive,
   setButtonSkinHighlightOnHover,
   setButtonSkinEffectAmount,
@@ -262,6 +267,8 @@ interface ButtonColorPickerRowProps {
   preserveAlpha?: boolean;
   onColorChange: (value: string) => void;
   onUseSkinColor?: () => void;
+  useSkinColorLabel?: string;
+  useSkinColorTitle?: string;
 }
 
 type EyeDropperConstructor = new () => {
@@ -275,7 +282,9 @@ function ButtonColorPickerRow({
   disabled = false,
   preserveAlpha = true,
   onColorChange,
-  onUseSkinColor
+  onUseSkinColor,
+  useSkinColorLabel = "Use skin",
+  useSkinColorTitle = "Remove the generated text-color override and use the skin's authored text color."
 }: ButtonColorPickerRowProps) {
   const popupId = useId();
   const colorInputRef = useRef<HTMLInputElement | null>(null);
@@ -364,11 +373,11 @@ function ButtonColorPickerRow({
         <button
           type="button"
           className="button-color-row__reset"
-          title="Remove the generated text-color override and use the skin's authored text color."
+          title={useSkinColorTitle}
           disabled={disabled}
           onClick={onUseSkinColor}
         >
-          Use skin
+          {useSkinColorLabel}
         </button>
       ) : null}
     </div>
@@ -428,6 +437,7 @@ export function ButtonSkinEditor({
     () => activationCycle ? String(activationCycle.states.length) : ""
   );
   const [behaviorPreviewHovered, setBehaviorPreviewHovered] = useState(false);
+  const [previewActive, setPreviewActive] = useState(false);
   const [behaviorPreviewCoreElement, setBehaviorPreviewCoreElement] = useState<HTMLElement | SVGElement | null>(null);
   const [previewAppearanceTrigger, setPreviewAppearanceTrigger] = useState<ButtonAppearanceTrigger>("rest");
   const [previewVisualStateOverride, setPreviewVisualStateOverride] = useState<ButtonSkinVisualState | null>(null);
@@ -648,6 +658,10 @@ export function ButtonSkinEditor({
   const explicitWorkingSkinHighlightOnHover = readButtonSkinHighlightOnHover(workingSkin);
   const workingSkinHighlightOnHover = explicitWorkingSkinHighlightOnHover ?? placement.highlightOnHover;
   const workingSkinHighlightOnActive = readButtonSkinHighlightOnActive(workingSkin) ?? false;
+  const workingActiveSwap = readButtonSkinActiveSwap(workingSkin) ?? false;
+  const workingActiveSurface = readButtonSkinActiveColor(workingSkin, "surface");
+  const workingActiveText = readButtonSkinActiveColor(workingSkin, "text");
+  const workingRegularColors = readButtonSkinRegularColors(skinSections(workingSkin));
   const workingSkinGlowOnHover = readButtonSkinGlowOnHover(workingSkin) ?? workingSkinHighlightOnHover;
   const workingSkinGlowIdle = readButtonSkinGlowIdle(workingSkin) ?? false;
 
@@ -1107,6 +1121,7 @@ export function ButtonSkinEditor({
             release={selectedVisualFlags.release}
             disabled={selectedVisualFlags.disabled}
             error={selectedVisualFlags.error}
+            activeHighlight={previewActive}
             onMeasurement={setBenchMeasurement}
             onNaturalMeasurement={setBenchNaturalMeasurement}
             onTextOverflowChange={setBenchTextOverflow}
@@ -1239,6 +1254,49 @@ export function ButtonSkinEditor({
           value={readButtonSkinEffectAmount(workingSkin, BUTTON_SKIN_ACTIVE_HIGHLIGHT_AMOUNT_VARIABLE) ?? DEFAULT_BUTTON_HIGHLIGHT_AMOUNT}
           disabled={busy} onChange={(event) => applyWorkingColorSections(setButtonSkinEffectAmount(skinSections(workingSkin), BUTTON_SKIN_ACTIVE_HIGHLIGHT_AMOUNT_VARIABLE, Number(event.currentTarget.value)))} />
         <output>{readButtonSkinEffectAmount(workingSkin, BUTTON_SKIN_ACTIVE_HIGHLIGHT_AMOUNT_VARIABLE) ?? DEFAULT_BUTTON_HIGHLIGHT_AMOUNT}%</output>
+        </div>
+      </details>
+      <details className="button-skin-section button-color-section button-active-section" open>
+        <summary title="How this skin looks while its Button is Active: its own fill and text colors, and Swap. Unset colors use the Regular colors. Highlight and Glow when active stay in Button Color.">
+          <span>Active</span>
+          <small>{workingActiveSwap ? "Swap" : workingActiveSurface || workingActiveText ? "Colors" : "Regular colors"}</small>
+        </summary>
+        <div className="button-color-grid">
+          <ButtonColorPickerRow
+            label="Active Fill"
+            title="The fill while Active. Unset uses the Regular fill; Swap trades it with the Active text."
+            value={workingActiveSurface ?? workingRegularColors.surface ?? "#E6E6E6"}
+            disabled={busy}
+            preserveAlpha={false}
+            onColorChange={(value) => applyWorkingColorSections(setButtonSkinActiveColor(skinSections(workingSkin), "surface", value))}
+            onUseSkinColor={workingActiveSurface ? () => applyWorkingColorSections(setButtonSkinActiveColor(skinSections(workingSkin), "surface", null)) : undefined}
+            useSkinColorLabel="Use Regular"
+            useSkinColorTitle="Clear the Active fill so Active uses the Regular fill."
+          />
+          <ButtonColorPickerRow
+            label="Active Text"
+            title={workingSkinHasText
+              ? "The text while Active. Unset uses the Regular text; Swap trades it with the Active fill."
+              : "This skin has no editable Button label."}
+            value={workingActiveText ?? workingRegularColors.text ?? visibleTextColor}
+            disabled={busy || !workingSkinHasText}
+            preserveAlpha={false}
+            onColorChange={(value) => applyWorkingColorSections(setButtonSkinActiveColor(skinSections(workingSkin), "text", value))}
+            onUseSkinColor={workingActiveText ? () => applyWorkingColorSections(setButtonSkinActiveColor(skinSections(workingSkin), "text", null)) : undefined}
+            useSkinColorLabel="Use Regular"
+            useSkinColorTitle="Clear the Active text so Active uses the Regular text."
+          />
+        </div>
+        <div className="button-skin-effect-row">
+          <label className="button-hover-highlight-toggle" title="Trade the fill and text while Active: the Active colors when set, otherwise this Button's own colors. Text always stays readable.">
+            <input type="checkbox" checked={workingActiveSwap} disabled={busy}
+              onChange={(event) => applyWorkingColorSections(setButtonSkinActiveSwap(skinSections(workingSkin), event.currentTarget.checked))} />
+            <span>Swap</span>
+          </label>
+          <label className="button-hover-highlight-toggle" title="Show the Active look in the Button Text preview above. Changes nothing on the skin.">
+            <input type="checkbox" checked={previewActive} onChange={(event) => setPreviewActive(event.currentTarget.checked)} />
+            <span>Preview Active</span>
+          </label>
         </div>
       </details>
       <div className="button-skin-editor__toolbar">

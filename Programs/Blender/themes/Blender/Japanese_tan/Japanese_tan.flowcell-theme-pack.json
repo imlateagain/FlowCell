@@ -1,0 +1,129 @@
+{
+    "assets":  {
+                   "static_background_path":  "static_background_path_art-institute-of-chicago-sujJ6SYndsc-unsplash.jpg",
+                   "theme_image_path":  "art-institute-of-chicago-sujJ6SYndsc-unsplash.jpg"
+               },
+    "format":  "flowcell-tool-package/blender-theme/v1",
+    "name":  "Japanese_tan",
+    "savedAt":  "1792636996",
+    "values":  {
+                   "accent_text_hex":  "#000000",
+                   "control_text_hex":  "#000000",
+                   "controls_hex":  "#AC9557",
+                   "editor_background_hex":  "#A69D7D",
+                   "grid_distance_m":  12.7,
+                   "grid_enabled":  false,
+                   "grid_far_spacing_m":  1,
+                   "grid_scale":  0.01,
+                   "grid_spacing_m":  0.001,
+                   "grid_subdivisions":  10,
+                   "header_text_hex":  "#000000",
+                   "headers_hex":  "#907951",
+                   "highlights_hex":  "#D1B16A",
+                   "popped_button_appearance":  {
+                                                    "placements":  [
+                                                                       {
+                                                                           "buttonId":  "button-child-button-migrated-5f436401f59609f1-74-6f-67-67-6c-65-5f-6c-69-76-65-4",
+                                                                           "lockedAppearance":  {
+                                                                                                    "activeColor":  "#FFFFFFCC",
+                                                                                                    "activeEnabled":  true,
+                                                                                                    "activeGlowAmount":  41.589423660990654,
+                                                                                                    "activeHighlightAmount":  252,
+                                                                                                    "colors":  {
+                                                                                                                   "surface":  "#000000",
+                                                                                                                   "text":  "#000000"
+                                                                                                               },
+                                                                                                    "hoverColor":  "#FFFFFFCC",
+                                                                                                    "hoverEnabled":  true,
+                                                                                                    "hoverGlowAmount":  56.71285044680543,
+                                                                                                    "hoverHighlightAmount":  161,
+                                                                                                    "idleColor":  "#FFFFFFCC",
+                                                                                                    "idleEnabled":  true,
+                                                                                                    "idleGlowAmount":  31.19206774574299,
+                                                                                                    "idleHighlightAmount":  38
+                                                                                                },
+                                                                           "placementId":  "placement-button-child-button-migrated-5f436401f59609f1-74-6f-67-67-6c-65-5f-6c-69-76-65-4",
+                                                                           "sourceReference":  {
+                                                                                                   "programId":  "blender",
+                                                                                                   "sourceId":  "blender.smart-axis",
+                                                                                                   "slot":  "toggle_live",
+                                                                                                   "surfaceKind":  "tool-set-popout"
+                                                                                               }
+                                                                       }
+                                                                   ],
+                                                    "version":  1
+                                                },
+                   "popped_button_settings":  {
+                                                  "activeColor":  "#FFFFFFCC",
+                                                  "activeEnabled":  true,
+                                                  "activeGlowAmount":  42,
+                                                  "activeHighlightAmount":  151,
+                                                  "colors":  [
+                                                                 "#D1B16A",
+                                                                 "#8C3621"
+                                                             ],
+                                                  "hoverColor":  "#FFFFFFCC",
+                                                  "hoverEnabled":  true,
+                                                  "hoverGlowAmount":  16,
+                                                  "hoverHighlightAmount":  66,
+                                                  "scatter":  0,
+                                                  "screenTopToBottom":  true,
+                                                  "seed":  39,
+                                                  "spread":  100,
+                                                  "textAngle":  0,
+                                                  "textColor":  "#000000",
+                                                  "textColors":  [
+                                                                     "#000000",
+                                                                     "#FFFFFF"
+                                                                 ],
+                                                  "textCurve":  [
+                                                                    {
+                                                                        "mode":  "auto",
+                                                                        "x":  0,
+                                                                        "y":  0
+                                                                    },
+                                                                    {
+                                                                        "mode":  "auto",
+                                                                        "x":  0.624,
+                                                                        "y":  0
+                                                                    },
+                                                                    {
+                                                                        "mode":  "auto",
+                                                                        "x":  0.626,
+                                                                        "y":  0.9923
+                                                                    },
+                                                                    {
+                                                                        "mode":  "auto",
+                                                                        "x":  1,
+                                                                        "y":  1
+                                                                    }
+                                                                ],
+                                                  "textScreenTopToBottom":  true,
+                                                  "version":  1
+                                              },
+                   "scene_hex":  "#827C64",
+                   "tabs_hex":  "#BE7E5F",
+                   "tabs_text_hex":  "#000000",
+                   "text_hex":  "#000000",
+                   "theme_palette_hexes":  [
+                                               "#434032",
+                                               "#56523F",
+                                               "#6F694D",
+                                               "#9C5A3D",
+                                               "#9B8257",
+                                               "#C08060",
+                                               "#AF9858",
+                                               "#A49B7A",
+                                               "#B9AE83",
+                                               "#D1B16A",
+                                               "#CFC399",
+                                               "#E0D3B0"
+                                           ],
+                   "viewport_background_hex":  "#957D54",
+                   "viewport_gradient_enabled":  true,
+                   "viewport_gradient_hex":  "#A09771",
+                   "visual_mode":  "light",
+                   "static_background_path":  "static_background_path_art-institute-of-chicago-sujJ6SYndsc-unsplash.jpg",
+                   "theme_image_path":  "art-institute-of-chicago-sujJ6SYndsc-unsplash.jpg"
+               }
+}

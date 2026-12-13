@@ -464,9 +464,8 @@ function Copy-BlenderThemePackages([string]$SourceLibrary, [string]$Destination)
       $assetHashes[$relative] = (Get-FileHash -LiteralPath $assetPath -Algorithm SHA256).Hash
       $manifest.values | Add-Member -MemberType NoteProperty -Name $asset.Name -Value $relative -Force
     }
-    if ($assets.Count -eq 0) {
-      Stop-Package "Blender theme package has no image assets: $manifestPath"
-    }
+    # A theme without a picture (Default Gray) has empty picture fields and no
+    # assets; a named picture without its packaged file already failed above.
     Add-BlenderThemeAppearanceReferences $manifest $sourceRoot $manifestPath $appearanceProvenance
     if ((Get-FileHash -LiteralPath $manifestPath -Algorithm SHA256).Hash -cne $manifestHash) {
       Stop-Package "Blender theme changed during validation; retry packaging: $manifestPath"

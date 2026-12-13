@@ -543,10 +543,11 @@ export default function ThemeEditorPage({
   const [creatingTheme, setCreatingTheme] = useState(false);
   const [namingTheme, setNamingTheme] = useState(false);
   const [newThemeName, setNewThemeName] = useState("");
-  const previousTheme = useRef<{ selection: typeof activeTheme; name: string; authored: Set<string> | null } | null>(null);
+  const previousTheme = useRef<{ selection: typeof activeTheme; name: string; authored: Set<string> | null; programAppearance: boolean } | null>(null);
   // Null keeps the established full-capture behavior for existing themes. A new
   // theme starts with no Button appearances and collects only deliberate edits.
   const authoredPlacementIds = useRef<Set<string> | null>(null);
+  const authoredProgramAppearance = useRef(false);
   const contribution = useRef<ThemeContributionController | null>(null);
   const poppedColors = useRef<PoppedButtonColorsController | null>(null);
   const dirtyPlacementIds = useRef(new Set<string>());
@@ -572,6 +573,7 @@ export default function ThemeEditorPage({
     let cancelled = false;
     setActiveTheme(null);
     authoredPlacementIds.current = null;
+    authoredProgramAppearance.current = false;
     setContributionAvailable(null);
     poppedColors.current = null;
     void migrateStoredThemePaths().then(() => {
@@ -579,6 +581,7 @@ export default function ThemeEditorPage({
         const saved = JSON.parse(window.localStorage.getItem("flowcell.selected-themes.v1") ?? "{}")[targetLibraryKey];
         if (cancelled) return;
         authoredPlacementIds.current = rememberedThemePlacements(saved);
+        authoredProgramAppearance.current = saved?.authoredProgramAppearance === true;
         setActiveTheme(saved ?? null);
         setThemeName(saved?.name ?? `${targetLibraryKey === "main" ? "Main" : targetLibraryKey} Theme`);
       } catch { if (!cancelled) setActiveTheme(null); }
@@ -591,7 +594,8 @@ export default function ThemeEditorPage({
     setActiveTheme(selection); setThemeName(selection.name);
     try {
       const stored = JSON.parse(window.localStorage.getItem("flowcell.selected-themes.v1") ?? "{}");
-      stored[targetLibraryKey] = themeSelectionWithPlacements(selection, authoredPlacementIds.current);
+      stored[targetLibraryKey] = { ...themeSelectionWithPlacements(selection, authoredPlacementIds.current),
+        authoredProgramAppearance: authoredProgramAppearance.current };
       window.localStorage.setItem("flowcell.selected-themes.v1", JSON.stringify(stored));
     } catch { /* The canonical presentation is persisted independently. */ }
   };
@@ -954,7 +958,7 @@ export default function ThemeEditorPage({
     const includedPlacementIds = localApply
       ? new Set(dirtyPlacementIds.current)
       : authoredPlacementIds.current ? new Set(authoredPlacementIds.current) : undefined;
-    const includeProgramAppearance = authoredPlacementIds.current === null;
+    const includeProgramAppearance = authoredPlacementIds.current === null || authoredProgramAppearance.current;
     const controller = contribution.current;
     const captureOptions = {
       target, page: target.kind === "flowcell" ? structuredClone(selectedPageAppearance) : null,
@@ -1018,9 +1022,7 @@ export default function ThemeEditorPage({
       throw new Error("The selected program's required theme contribution is unavailable or incompatible.");
     }
     const previous = extensions.length ? snapshot?.previousContribution ?? await controller!.capture() : null;
-    if (previous && extensions.some((entry) => entry.sourceVersion && previous.sourceVersion !== entry.sourceVersion)) {
-      throw new Error(`The theme requires program contribution version ${extensions[0].sourceVersion}; installed version is ${previous.sourceVersion ?? "unknown"}.`);
-    }
+    // Another version of the same feature is fine: validate() below rejects settings it does not know.
     if (previous && extensions.some((entry) => stableJson([...entry.assetFields].sort()) !== stableJson([...previous.assetFields].sort()))) {
       throw new Error("The theme's declared assets do not match the installed program contribution.");
     }
@@ -1236,10 +1238,12 @@ export default function ThemeEditorPage({
       }
       const committed = await commitCompleteTheme(theme);
       authoredPlacementIds.current = new Set(Object.values(committed.plan.placementIds));
+      authoredProgramAppearance.current = theme.programAppearance !== undefined;
       warnings.push(...committed.warnings);
       await updateContributionSelection(theme, path).catch((error) => warnings.push(`Selected theme controls could not update: ${errorMessage(error)}`));
     } else if (loaded.theme) {
       authoredPlacementIds.current = null;
+      authoredProgramAppearance.current = false;
       const scoped = { ...loaded.theme, target };
       if (importCopy) {
         const root = await invoke<string>("get_flowcell_theme_directory", { programName: target.kind === "program" ? target.programName : null });
@@ -1253,6 +1257,7 @@ export default function ThemeEditorPage({
       if (loaded.theme.gradient) setGradient(loaded.theme.gradient);
     } else {
       authoredPlacementIds.current = null;
+      authoredProgramAppearance.current = false;
       if (!contribution.current) throw new Error("This legacy theme requires the selected program's installed theme features.");
       const legacy = await contribution.current.loadLegacy(loaded.path, loaded.legacy);
       await contribution.current.validate(legacy.state);
@@ -1331,6 +1336,7 @@ export default function ThemeEditorPage({
       setActiveTheme(previousTheme.current.selection);
       setThemeName(previousTheme.current.name);
       authoredPlacementIds.current = previousTheme.current.authored;
+      authoredProgramAppearance.current = previousTheme.current.programAppearance;
       previousTheme.current = null;
     }
     if (canonicalDocument) setDraftDocument(cloneButtonDocument(canonicalDocument));
@@ -1351,8 +1357,10 @@ export default function ThemeEditorPage({
     const trimmedName = name.trim();
     if (!trimmedName) return;
     previousTheme.current = { selection: activeTheme, name: themeName,
-      authored: authoredPlacementIds.current ? new Set(authoredPlacementIds.current) : null };
+      authored: authoredPlacementIds.current ? new Set(authoredPlacementIds.current) : null,
+      programAppearance: authoredProgramAppearance.current };
     authoredPlacementIds.current = new Set();
+    authoredProgramAppearance.current = false;
     dirtyPlacementIds.current.clear();
     skinAssignmentPlacementIds.current.clear();
     highlightColorResetPlacementIds.current.hover.clear();

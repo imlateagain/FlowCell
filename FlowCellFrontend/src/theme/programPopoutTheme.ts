@@ -52,12 +52,19 @@ export interface ProgramPopoutThemeScreenGeometry {
 const SETTING_KEYS = new Set([
   "version", "colors", "spread", "scatter", "seed", "screenTopToBottom", "angle", "curve", "textColor",
   "textColors", "textAngle", "textCurve", "textScreenTopToBottom",
+  "activeFillColors", "activeFillAngle", "activeFillCurve", "activeFillScreenTopToBottom",
+  "activeTextColors", "activeTextAngle", "activeTextCurve", "activeTextScreenTopToBottom", "activeSwap",
   "highlightCurve", "activeHighlightCurve", "highlightAngle", "highlightScreenTopToBottom",
   "glowCurve", "hoverGlowCurve", "activeGlowCurve", "glowAngle", "glowScreenTopToBottom",
   "hoverEnabled", "activeEnabled", "hoverColor", "activeColor", "hoverHighlightAmount",
   "activeHighlightAmount", "hoverGlowAmount", "activeGlowAmount",
   "idleEnabled", "idleColor", "idleHighlightAmount", "idleGlowAmount"
 ]);
+/** The optional Active settings: a theme without them follows each Button's skin. */
+export const PROGRAM_POPOUT_ACTIVE_SETTING_KEYS: readonly string[] = [
+  "activeFillColors", "activeFillAngle", "activeFillCurve", "activeFillScreenTopToBottom",
+  "activeTextColors", "activeTextAngle", "activeTextCurve", "activeTextScreenTopToBottom", "activeSwap"
+];
 const POPOUT_SURFACE_KINDS = new Set(["regular-popout", "tool-set-popout", "fan"]);
 
 function normalizedColor(value: unknown): string | null {
@@ -84,8 +91,14 @@ export function normalizeProgramPopoutThemeLock(value: unknown): ButtonThemeOver
   const candidate = value as Record<string, unknown>;
   const required = ["colors", "hoverEnabled", "activeEnabled", "hoverColor", "activeColor"];
   const amounts = ["highlightAmount", "hoverHighlightAmount", "activeHighlightAmount", "hoverGlowAmount", "activeGlowAmount"];
-  const allowed = new Set([...required, ...amounts, "idleEnabled", "idleColor", "idleHighlightAmount", "idleGlowAmount"]);
+  const allowed = new Set([...required, ...amounts, "idleEnabled", "idleColor", "idleHighlightAmount", "idleGlowAmount", "activeColors", "activeSwap"]);
   if (Object.keys(candidate).some((key) => !allowed.has(key)) || !required.every((key) => Object.hasOwn(candidate, key))) return null;
+  if (candidate.activeSwap !== undefined && typeof candidate.activeSwap !== "boolean") return null;
+  if (candidate.activeColors !== undefined) {
+    const activeColors = candidate.activeColors;
+    if (!activeColors || typeof activeColors !== "object" || Array.isArray(activeColors) ||
+        Object.entries(activeColors).some(([role, color]) => (role !== "surface" && role !== "text") || !normalizedColor(color))) return null;
+  }
   if (!candidate.colors || typeof candidate.colors !== "object" || Array.isArray(candidate.colors) ||
       Object.entries(candidate.colors).some(([role, color]) => !/^[a-z][a-z0-9-]*$/.test(role) || !normalizedColor(color))) return null;
   for (const key of ["hoverEnabled", "activeEnabled"]) {
@@ -159,12 +172,22 @@ export function normalizeProgramPopoutThemeSettings(value: unknown): ProgramPopo
   if (colors.length < 1 || colors.length > 16 || colors.some((color) => !color)) return null;
   // Gradient shape keys are optional so packages saved before they existed stay valid.
   const shape: Partial<ProgramPopoutThemeSettings> = {};
-  for (const key of ["angle", "textAngle", "highlightAngle", "glowAngle"] as const) {
+  for (const key of ["angle", "textAngle", "activeFillAngle", "activeTextAngle", "highlightAngle", "glowAngle"] as const) {
     if (candidate[key] === undefined) continue;
     if (!validAngle(candidate[key])) return null;
     shape[key] = candidate[key] as number;
   }
-  for (const key of ["curve", "textCurve", "highlightCurve", "activeHighlightCurve", "glowCurve", "hoverGlowCurve", "activeGlowCurve"] as const) {
+  for (const key of ["activeFillColors", "activeTextColors"] as const) {
+    if (candidate[key] === undefined) continue;
+    const activeColors = opaqueColors(candidate[key]);
+    if (activeColors.length < 1 || activeColors.length > 16 || activeColors.some((color) => !color)) return null;
+    shape[key] = activeColors as string[];
+  }
+  if (candidate.activeSwap !== undefined) {
+    if (typeof candidate.activeSwap !== "boolean") return null;
+    shape.activeSwap = candidate.activeSwap;
+  }
+  for (const key of ["curve", "textCurve", "activeFillCurve", "activeTextCurve", "highlightCurve", "activeHighlightCurve", "glowCurve", "hoverGlowCurve", "activeGlowCurve"] as const) {
     if (candidate[key] === undefined) continue;
     const curve = normalizeProgramPopoutGradientCurve(candidate[key]);
     if (!curve) return null;
@@ -175,7 +198,7 @@ export function normalizeProgramPopoutThemeSettings(value: unknown): ProgramPopo
     if (textColors.length < 2 || textColors.length > 16 || textColors.some((color) => !color)) return null;
     shape.textColors = textColors as string[];
   }
-  for (const key of ["textScreenTopToBottom", "highlightScreenTopToBottom", "glowScreenTopToBottom"] as const) {
+  for (const key of ["textScreenTopToBottom", "activeFillScreenTopToBottom", "activeTextScreenTopToBottom", "highlightScreenTopToBottom", "glowScreenTopToBottom"] as const) {
     if (candidate[key] === undefined) continue;
     if (typeof candidate[key] !== "boolean") return null;
     shape[key] = candidate[key];
@@ -228,6 +251,15 @@ export function normalizeProgramPopoutThemeSettings(value: unknown): ProgramPopo
     ...(shape.textAngle !== undefined ? { textAngle: shape.textAngle } : {}),
     ...(shape.textCurve ? { textCurve: shape.textCurve } : {}),
     ...(shape.textScreenTopToBottom !== undefined ? { textScreenTopToBottom: shape.textScreenTopToBottom } : {}),
+    ...(shape.activeFillColors ? { activeFillColors: shape.activeFillColors } : {}),
+    ...(shape.activeFillAngle !== undefined ? { activeFillAngle: shape.activeFillAngle } : {}),
+    ...(shape.activeFillCurve ? { activeFillCurve: shape.activeFillCurve } : {}),
+    ...(shape.activeFillScreenTopToBottom !== undefined ? { activeFillScreenTopToBottom: shape.activeFillScreenTopToBottom } : {}),
+    ...(shape.activeTextColors ? { activeTextColors: shape.activeTextColors } : {}),
+    ...(shape.activeTextAngle !== undefined ? { activeTextAngle: shape.activeTextAngle } : {}),
+    ...(shape.activeTextCurve ? { activeTextCurve: shape.activeTextCurve } : {}),
+    ...(shape.activeTextScreenTopToBottom !== undefined ? { activeTextScreenTopToBottom: shape.activeTextScreenTopToBottom } : {}),
+    ...(shape.activeSwap !== undefined ? { activeSwap: shape.activeSwap } : {}),
     ...(shape.highlightCurve ? { highlightCurve: shape.highlightCurve } : {}),
     ...(shape.activeHighlightCurve ? { activeHighlightCurve: shape.activeHighlightCurve } : {}),
     ...(shape.highlightAngle !== undefined ? { highlightAngle: shape.highlightAngle } : {}),
@@ -449,6 +481,24 @@ function surfaceColor(
   }, geometry, normalizedScreenY, sourcePlacementId);
 }
 
+/** Active fill and text blend like Text; a channel with no stops follows the skin. */
+function activeColors(
+  document: ButtonStateDocument,
+  placement: ButtonPlacement,
+  programName: string,
+  settings: ProgramPopoutThemeSettings,
+  geometry?: ProgramPopoutThemeScreenGeometry,
+  sourcePlacementId?: string
+): { surface?: string; text?: string } | undefined {
+  const channel = (colors: string[] | undefined, angle?: number, curve?: ProgramPopoutThemeSettings["curve"], screen?: boolean) =>
+    colors ? gradientChannelColor(document, placement, programName, {
+      colors, spread: 100, scatter: 0, seed: 0, screen: screen === true, angle, curve
+    }, geometry, undefined, sourcePlacementId) : undefined;
+  const surface = channel(settings.activeFillColors, settings.activeFillAngle, settings.activeFillCurve, settings.activeFillScreenTopToBottom);
+  const text = channel(settings.activeTextColors, settings.activeTextAngle, settings.activeTextCurve, settings.activeTextScreenTopToBottom);
+  return surface || text ? { ...(surface ? { surface } : {}), ...(text ? { text } : {}) } : undefined;
+}
+
 /** Text gradients blend smoothly without Scatter; without stops the solid text color applies. */
 function textColor(
   document: ButtonStateDocument,
@@ -497,6 +547,7 @@ export function resolveProgramPopoutThemeOverride(
     if (!settings) continue;
     const highlight = effectStrength(document, placement, programName, settings, "highlight", geometry, normalizedEffectScreenPositions?.highlight);
     const glow = effectStrength(document, placement, programName, settings, "glow", geometry, normalizedEffectScreenPositions?.glow);
+    const active = activeColors(document, placement, programName, settings, geometry, sourcePlacementId);
     return {
       ...original,
       colors: {
@@ -516,7 +567,9 @@ export function resolveProgramPopoutThemeOverride(
       hoverHighlightAmount: settings.hoverHighlightAmount * highlight.hover,
       activeHighlightAmount: settings.activeHighlightAmount * highlight.active,
       hoverGlowAmount: settings.hoverGlowAmount * glow.hover,
-      activeGlowAmount: settings.activeGlowAmount * glow.active
+      activeGlowAmount: settings.activeGlowAmount * glow.active,
+      ...(active ? { activeColors: active } : {}),
+      ...(settings.activeSwap !== undefined ? { activeSwap: settings.activeSwap } : {})
     };
   }
   return colorOverride ? {

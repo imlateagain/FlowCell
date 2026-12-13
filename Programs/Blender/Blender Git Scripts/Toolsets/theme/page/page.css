@@ -72,6 +72,11 @@ button:disabled {
   opacity: 0.55;
 }
 
+/* Nothing to do (e.g. Reverse with one color) is not busy: no progress cursor. */
+button[data-curve-disabled="true"]:disabled {
+  cursor: not-allowed;
+}
+
 input,
 select {
   width: 100%;
@@ -429,8 +434,9 @@ select:focus-visible {
   margin-left: auto;
 }
 
+/* The state tabs drop to a second line when Reset Defaults leaves too little width. */
 .button-theme-channel .effect-curve-heading {
-  flex-wrap: nowrap;
+  flex-wrap: wrap;
   gap: 4px;
   white-space: nowrap;
 }
@@ -1030,4 +1036,17 @@ select:focus-visible {
   .gradient-curve {
     grid-template-columns: minmax(0, 1fr);
   }
+}
+
+/* Active sits under Highlights and Glow; its Fill and Text sit side by side. */
+.button-theme-active {
+  margin-top: 9px;
+}
+
+.button-theme-active > .theme-card__heading {
+  flex-wrap: wrap;
+}
+
+.button-theme-channel[data-unused="true"] .button-theme-gradient {
+  opacity: 0.55;
 }

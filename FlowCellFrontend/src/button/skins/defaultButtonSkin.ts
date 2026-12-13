@@ -21,12 +21,26 @@ export const DEFAULT_BUTTON_SKIN: ButtonSkin = {
     "bundled": true,
     "defaultGrayHoverHighlightV1": true,
     "defaultGrayHoverGlowV1": true,
-    "defaultGrayHoverGlowV2": true
+    "defaultGrayHoverGlowV2": true,
+    "defaultGrayActiveSwapOffV1": true
   },
   "compileCache": null
 };
 
 DEFAULT_BUTTON_SKIN.base = `${sizingPreset}\n--flowcell-button-glow-on-active:0;--flowcell-button-glow-idle:1;--flowcell-button-idle-glow-amount:10;--flowcell-button-glow-on-hover:1;--flowcell-button-hover-glow-amount:10;--flowcell-button-hover-highlight-amount:75;${DEFAULT_BUTTON_SKIN.base}`;
+
+/**
+ * Default Gray does not swap on Active: Active Buttons keep the plain highlight they always had.
+ * Takes back, once, the Swap a 2026-12-12 upgrade gave the saved skin; a later tick stays ticked.
+ */
+export function removeDefaultGrayActiveSwapOnce(skin: ButtonSkin | undefined): boolean {
+  if (!skin || skin.metadata.defaultGrayActiveSwapOffV1 === true) return false;
+  skin.base = skin.base.replace(/--flowcell-button-active-swap\s*:\s*1\s*;?/, "");
+  const { defaultGrayActiveSwapV1: _given, ...metadata } = skin.metadata;
+  skin.metadata = { ...metadata, defaultGrayActiveSwapOffV1: true };
+  skin.compileCache = null;
+  return true;
+}
 
 /** Give existing Default Gray skins the new hover glow once, preserving later edits. */
 export function enableDefaultGrayHoverGlowOnce(skin: ButtonSkin | undefined): boolean {

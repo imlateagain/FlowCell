@@ -128,7 +128,7 @@ export async function preparePortableThemeImport(args: {
   let descriptors = [...(args.descriptors ?? await getThemeToolDescriptors(args.target)), ...(args.extraDescriptors ?? [])];
   let candidate = cloneButtonDocument(original);
   let plan = planPortableThemeImport(candidate, args.theme, args.target, descriptors);
-  // Missing arrangements may be created after dependency installation; identity/version errors may not.
+  // Missing arrangements may be created after dependency installation; identity errors may not.
   const blocking = plan.issues.filter((issue) => !issue.startsWith("Arrangement '") && !issue.includes("has 0 compatible identities."));
   if (blocking.length) throw new Error(blocking.join("\n"));
   if (args.allowSourceInstallation === false && plan.missingDependencies.length) {

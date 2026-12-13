@@ -599,6 +599,115 @@
                 "textScreenTopToBottom": {
                   "type": "boolean"
                 },
+                "activeFillColors": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                "activeFillAngle": {
+                  "type": "number"
+                },
+                "activeFillCurve": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "properties": {
+                      "x": {
+                        "type": "number"
+                      },
+                      "y": {
+                        "type": "number"
+                      },
+                      "mode": {
+                        "type": "string",
+                        "enum": [
+                          "auto",
+                          "corner",
+                          "aligned",
+                          "free"
+                        ]
+                      },
+                      "inX": {
+                        "type": "number"
+                      },
+                      "inY": {
+                        "type": "number"
+                      },
+                      "outX": {
+                        "type": "number"
+                      },
+                      "outY": {
+                        "type": "number"
+                      }
+                    },
+                    "required": [
+                      "x",
+                      "y",
+                      "mode"
+                    ]
+                  }
+                },
+                "activeFillScreenTopToBottom": {
+                  "type": "boolean"
+                },
+                "activeTextColors": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                "activeTextAngle": {
+                  "type": "number"
+                },
+                "activeTextCurve": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "properties": {
+                      "x": {
+                        "type": "number"
+                      },
+                      "y": {
+                        "type": "number"
+                      },
+                      "mode": {
+                        "type": "string",
+                        "enum": [
+                          "auto",
+                          "corner",
+                          "aligned",
+                          "free"
+                        ]
+                      },
+                      "inX": {
+                        "type": "number"
+                      },
+                      "inY": {
+                        "type": "number"
+                      },
+                      "outX": {
+                        "type": "number"
+                      },
+                      "outY": {
+                        "type": "number"
+                      }
+                    },
+                    "required": [
+                      "x",
+                      "y",
+                      "mode"
+                    ]
+                  }
+                },
+                "activeTextScreenTopToBottom": {
+                  "type": "boolean"
+                },
+                "activeSwap": {
+                  "type": "boolean"
+                },
                 "highlightCurve": {
                   "type": "array",
                   "items": {
@@ -1355,6 +1464,115 @@
                 "textScreenTopToBottom": {
                   "type": "boolean"
                 },
+                "activeFillColors": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                "activeFillAngle": {
+                  "type": "number"
+                },
+                "activeFillCurve": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "properties": {
+                      "x": {
+                        "type": "number"
+                      },
+                      "y": {
+                        "type": "number"
+                      },
+                      "mode": {
+                        "type": "string",
+                        "enum": [
+                          "auto",
+                          "corner",
+                          "aligned",
+                          "free"
+                        ]
+                      },
+                      "inX": {
+                        "type": "number"
+                      },
+                      "inY": {
+                        "type": "number"
+                      },
+                      "outX": {
+                        "type": "number"
+                      },
+                      "outY": {
+                        "type": "number"
+                      }
+                    },
+                    "required": [
+                      "x",
+                      "y",
+                      "mode"
+                    ]
+                  }
+                },
+                "activeFillScreenTopToBottom": {
+                  "type": "boolean"
+                },
+                "activeTextColors": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                "activeTextAngle": {
+                  "type": "number"
+                },
+                "activeTextCurve": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "properties": {
+                      "x": {
+                        "type": "number"
+                      },
+                      "y": {
+                        "type": "number"
+                      },
+                      "mode": {
+                        "type": "string",
+                        "enum": [
+                          "auto",
+                          "corner",
+                          "aligned",
+                          "free"
+                        ]
+                      },
+                      "inX": {
+                        "type": "number"
+                      },
+                      "inY": {
+                        "type": "number"
+                      },
+                      "outX": {
+                        "type": "number"
+                      },
+                      "outY": {
+                        "type": "number"
+                      }
+                    },
+                    "required": [
+                      "x",
+                      "y",
+                      "mode"
+                    ]
+                  }
+                },
+                "activeTextScreenTopToBottom": {
+                  "type": "boolean"
+                },
+                "activeSwap": {
+                  "type": "boolean"
+                },
                 "highlightCurve": {
                   "type": "array",
                   "items": {
@@ -1811,6 +2029,115 @@
                   }
                 },
                 "textScreenTopToBottom": {
+                  "type": "boolean"
+                },
+                "activeFillColors": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                "activeFillAngle": {
+                  "type": "number"
+                },
+                "activeFillCurve": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "properties": {
+                      "x": {
+                        "type": "number"
+                      },
+                      "y": {
+                        "type": "number"
+                      },
+                      "mode": {
+                        "type": "string",
+                        "enum": [
+                          "auto",
+                          "corner",
+                          "aligned",
+                          "free"
+                        ]
+                      },
+                      "inX": {
+                        "type": "number"
+                      },
+                      "inY": {
+                        "type": "number"
+                      },
+                      "outX": {
+                        "type": "number"
+                      },
+                      "outY": {
+                        "type": "number"
+                      }
+                    },
+                    "required": [
+                      "x",
+                      "y",
+                      "mode"
+                    ]
+                  }
+                },
+                "activeFillScreenTopToBottom": {
+                  "type": "boolean"
+                },
+                "activeTextColors": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                "activeTextAngle": {
+                  "type": "number"
+                },
+                "activeTextCurve": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "properties": {
+                      "x": {
+                        "type": "number"
+                      },
+                      "y": {
+                        "type": "number"
+                      },
+                      "mode": {
+                        "type": "string",
+                        "enum": [
+                          "auto",
+                          "corner",
+                          "aligned",
+                          "free"
+                        ]
+                      },
+                      "inX": {
+                        "type": "number"
+                      },
+                      "inY": {
+                        "type": "number"
+                      },
+                      "outX": {
+                        "type": "number"
+                      },
+                      "outY": {
+                        "type": "number"
+                      }
+                    },
+                    "required": [
+                      "x",
+                      "y",
+                      "mode"
+                    ]
+                  }
+                },
+                "activeTextScreenTopToBottom": {
+                  "type": "boolean"
+                },
+                "activeSwap": {
                   "type": "boolean"
                 },
                 "highlightCurve": {
@@ -3102,6 +3429,115 @@
                     "textScreenTopToBottom": {
                       "type": "boolean"
                     },
+                    "activeFillColors": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    },
+                    "activeFillAngle": {
+                      "type": "number"
+                    },
+                    "activeFillCurve": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "additionalProperties": false,
+                        "properties": {
+                          "x": {
+                            "type": "number"
+                          },
+                          "y": {
+                            "type": "number"
+                          },
+                          "mode": {
+                            "type": "string",
+                            "enum": [
+                              "auto",
+                              "corner",
+                              "aligned",
+                              "free"
+                            ]
+                          },
+                          "inX": {
+                            "type": "number"
+                          },
+                          "inY": {
+                            "type": "number"
+                          },
+                          "outX": {
+                            "type": "number"
+                          },
+                          "outY": {
+                            "type": "number"
+                          }
+                        },
+                        "required": [
+                          "x",
+                          "y",
+                          "mode"
+                        ]
+                      }
+                    },
+                    "activeFillScreenTopToBottom": {
+                      "type": "boolean"
+                    },
+                    "activeTextColors": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    },
+                    "activeTextAngle": {
+                      "type": "number"
+                    },
+                    "activeTextCurve": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "additionalProperties": false,
+                        "properties": {
+                          "x": {
+                            "type": "number"
+                          },
+                          "y": {
+                            "type": "number"
+                          },
+                          "mode": {
+                            "type": "string",
+                            "enum": [
+                              "auto",
+                              "corner",
+                              "aligned",
+                              "free"
+                            ]
+                          },
+                          "inX": {
+                            "type": "number"
+                          },
+                          "inY": {
+                            "type": "number"
+                          },
+                          "outX": {
+                            "type": "number"
+                          },
+                          "outY": {
+                            "type": "number"
+                          }
+                        },
+                        "required": [
+                          "x",
+                          "y",
+                          "mode"
+                        ]
+                      }
+                    },
+                    "activeTextScreenTopToBottom": {
+                      "type": "boolean"
+                    },
+                    "activeSwap": {
+                      "type": "boolean"
+                    },
                     "highlightCurve": {
                       "type": "array",
                       "items": {
@@ -3811,6 +4247,115 @@
                     "textScreenTopToBottom": {
                       "type": "boolean"
                     },
+                    "activeFillColors": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    },
+                    "activeFillAngle": {
+                      "type": "number"
+                    },
+                    "activeFillCurve": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "additionalProperties": false,
+                        "properties": {
+                          "x": {
+                            "type": "number"
+                          },
+                          "y": {
+                            "type": "number"
+                          },
+                          "mode": {
+                            "type": "string",
+                            "enum": [
+                              "auto",
+                              "corner",
+                              "aligned",
+                              "free"
+                            ]
+                          },
+                          "inX": {
+                            "type": "number"
+                          },
+                          "inY": {
+                            "type": "number"
+                          },
+                          "outX": {
+                            "type": "number"
+                          },
+                          "outY": {
+                            "type": "number"
+                          }
+                        },
+                        "required": [
+                          "x",
+                          "y",
+                          "mode"
+                        ]
+                      }
+                    },
+                    "activeFillScreenTopToBottom": {
+                      "type": "boolean"
+                    },
+                    "activeTextColors": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    },
+                    "activeTextAngle": {
+                      "type": "number"
+                    },
+                    "activeTextCurve": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "additionalProperties": false,
+                        "properties": {
+                          "x": {
+                            "type": "number"
+                          },
+                          "y": {
+                            "type": "number"
+                          },
+                          "mode": {
+                            "type": "string",
+                            "enum": [
+                              "auto",
+                              "corner",
+                              "aligned",
+                              "free"
+                            ]
+                          },
+                          "inX": {
+                            "type": "number"
+                          },
+                          "inY": {
+                            "type": "number"
+                          },
+                          "outX": {
+                            "type": "number"
+                          },
+                          "outY": {
+                            "type": "number"
+                          }
+                        },
+                        "required": [
+                          "x",
+                          "y",
+                          "mode"
+                        ]
+                      }
+                    },
+                    "activeTextScreenTopToBottom": {
+                      "type": "boolean"
+                    },
+                    "activeSwap": {
+                      "type": "boolean"
+                    },
                     "highlightCurve": {
                       "type": "array",
                       "items": {
@@ -4483,6 +5028,115 @@
                     "textScreenTopToBottom": {
                       "type": "boolean"
                     },
+                    "activeFillColors": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    },
+                    "activeFillAngle": {
+                      "type": "number"
+                    },
+                    "activeFillCurve": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "additionalProperties": false,
+                        "properties": {
+                          "x": {
+                            "type": "number"
+                          },
+                          "y": {
+                            "type": "number"
+                          },
+                          "mode": {
+                            "type": "string",
+                            "enum": [
+                              "auto",
+                              "corner",
+                              "aligned",
+                              "free"
+                            ]
+                          },
+                          "inX": {
+                            "type": "number"
+                          },
+                          "inY": {
+                            "type": "number"
+                          },
+                          "outX": {
+                            "type": "number"
+                          },
+                          "outY": {
+                            "type": "number"
+                          }
+                        },
+                        "required": [
+                          "x",
+                          "y",
+                          "mode"
+                        ]
+                      }
+                    },
+                    "activeFillScreenTopToBottom": {
+                      "type": "boolean"
+                    },
+                    "activeTextColors": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    },
+                    "activeTextAngle": {
+                      "type": "number"
+                    },
+                    "activeTextCurve": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "additionalProperties": false,
+                        "properties": {
+                          "x": {
+                            "type": "number"
+                          },
+                          "y": {
+                            "type": "number"
+                          },
+                          "mode": {
+                            "type": "string",
+                            "enum": [
+                              "auto",
+                              "corner",
+                              "aligned",
+                              "free"
+                            ]
+                          },
+                          "inX": {
+                            "type": "number"
+                          },
+                          "inY": {
+                            "type": "number"
+                          },
+                          "outX": {
+                            "type": "number"
+                          },
+                          "outY": {
+                            "type": "number"
+                          }
+                        },
+                        "required": [
+                          "x",
+                          "y",
+                          "mode"
+                        ]
+                      }
+                    },
+                    "activeTextScreenTopToBottom": {
+                      "type": "boolean"
+                    },
+                    "activeSwap": {
+                      "type": "boolean"
+                    },
                     "highlightCurve": {
                       "type": "array",
                       "items": {
@@ -5153,6 +5807,115 @@
                       }
                     },
                     "textScreenTopToBottom": {
+                      "type": "boolean"
+                    },
+                    "activeFillColors": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    },
+                    "activeFillAngle": {
+                      "type": "number"
+                    },
+                    "activeFillCurve": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "additionalProperties": false,
+                        "properties": {
+                          "x": {
+                            "type": "number"
+                          },
+                          "y": {
+                            "type": "number"
+                          },
+                          "mode": {
+                            "type": "string",
+                            "enum": [
+                              "auto",
+                              "corner",
+                              "aligned",
+                              "free"
+                            ]
+                          },
+                          "inX": {
+                            "type": "number"
+                          },
+                          "inY": {
+                            "type": "number"
+                          },
+                          "outX": {
+                            "type": "number"
+                          },
+                          "outY": {
+                            "type": "number"
+                          }
+                        },
+                        "required": [
+                          "x",
+                          "y",
+                          "mode"
+                        ]
+                      }
+                    },
+                    "activeFillScreenTopToBottom": {
+                      "type": "boolean"
+                    },
+                    "activeTextColors": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    },
+                    "activeTextAngle": {
+                      "type": "number"
+                    },
+                    "activeTextCurve": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "additionalProperties": false,
+                        "properties": {
+                          "x": {
+                            "type": "number"
+                          },
+                          "y": {
+                            "type": "number"
+                          },
+                          "mode": {
+                            "type": "string",
+                            "enum": [
+                              "auto",
+                              "corner",
+                              "aligned",
+                              "free"
+                            ]
+                          },
+                          "inX": {
+                            "type": "number"
+                          },
+                          "inY": {
+                            "type": "number"
+                          },
+                          "outX": {
+                            "type": "number"
+                          },
+                          "outY": {
+                            "type": "number"
+                          }
+                        },
+                        "required": [
+                          "x",
+                          "y",
+                          "mode"
+                        ]
+                      }
+                    },
+                    "activeTextScreenTopToBottom": {
+                      "type": "boolean"
+                    },
+                    "activeSwap": {
                       "type": "boolean"
                     },
                     "highlightCurve": {
