@@ -831,7 +831,6 @@ pub(crate) fn run_active_toolset_action(
             let local_root = crate::resolve_flowcell_local_root()?;
             fs::create_dir_all(&local_root)
                 .map_err(|error| format!("Failed to create {}: {error}", local_root.display()))?;
-            let command_path = local_root.join(command_file.trim());
             let created_at_ms = SystemTime::now()
                 .duration_since(UNIX_EPOCH)
                 .unwrap_or_default()
@@ -844,14 +843,17 @@ pub(crate) fn run_active_toolset_action(
                 "createdAtMs": created_at_ms,
                 "payload": payload
             });
-            super::records::atomic_replace_json(&command_path, &envelope)?;
             let source_path = PathBuf::from(&record.source_path);
             let action_id = format!(
                 "flowcell_button_{}",
                 record.owner_button_id.to_ascii_lowercase()
             );
-            crate::run_illustrator_bridge_action_direct(&source_path, &action_id, None, false)?;
-            Ok(json!({ "message": format!("Started {}.", record.label) }))
+            let result = crate::run_illustrator_bridge_action_direct(&source_path, &action_id, Some(envelope), true)?;
+            let message = result.get("result").and_then(Value::as_str).unwrap_or("");
+            if message.to_ascii_lowercase().contains("failed:") || message.to_ascii_lowercase().starts_with("no ") {
+                return Err(message.to_string());
+            }
+            Ok(json!({ "message": message }))
         }
         _ => Err(format!(
             "Tool-set execution is not supported by runner '{}'.",

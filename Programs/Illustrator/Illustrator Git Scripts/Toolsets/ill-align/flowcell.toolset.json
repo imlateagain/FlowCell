@@ -16,12 +16,12 @@
     { "slot": "x_center", "label": "X Center", "tooltip": "Align horizontal centers to the anchor.", "payload": { "command": "align_axis", "axis": "X", "mode": "CENTER", "modifier": "" } },
     { "slot": "x_max", "label": "X Max", "tooltip": "Align the selected object's matching X edge or center-point origin to the anchor maximum.", "payload": { "command": "align_axis", "axis": "X", "mode": "MAX", "modifier": "" } },
     { "slot": "x_surface", "label": "X Surface", "tooltip": "Move to the opposite outside X surface of the anchor; repeated presses toggle between X Min and X Max surfaces.", "payload": { "command": "align_axis", "axis": "X", "mode": "CENTER", "modifier": "SURFACE" } },
-    { "slot": "x_geo", "label": "X Origin", "tooltip": "Toggle using the selected object's center point as its X origin.", "payload": { "command": "align_axis", "axis": "X", "mode": "CENTER", "modifier": "GEOCENTER" } },
+    { "slot": "x_geo", "label": "X Origin", "tooltip": "Move the selected center between the anchor X bounds.", "payload": { "command": "align_axis", "axis": "X", "mode": "CENTER", "modifier": "GEOCENTER" } },
     { "slot": "y_min", "label": "Y Min", "tooltip": "Align the selected object's matching Y edge or center-point origin to the anchor minimum.", "payload": { "command": "align_axis", "axis": "Y", "mode": "MIN", "modifier": "" } },
     { "slot": "y_center", "label": "Y Center", "tooltip": "Align vertical centers to the anchor.", "payload": { "command": "align_axis", "axis": "Y", "mode": "CENTER", "modifier": "" } },
     { "slot": "y_max", "label": "Y Max", "tooltip": "Align the selected object's matching Y edge or center-point origin to the anchor maximum.", "payload": { "command": "align_axis", "axis": "Y", "mode": "MAX", "modifier": "" } },
     { "slot": "y_surface", "label": "Y Surface", "tooltip": "Move to the opposite outside Y surface of the anchor; repeated presses toggle between Y Min and Y Max surfaces.", "payload": { "command": "align_axis", "axis": "Y", "mode": "CENTER", "modifier": "SURFACE" } },
-    { "slot": "y_geo", "label": "Y Origin", "tooltip": "Toggle using the selected object's center point as its Y origin.", "payload": { "command": "align_axis", "axis": "Y", "mode": "CENTER", "modifier": "GEOCENTER" } },
+    { "slot": "y_geo", "label": "Y Origin", "tooltip": "Move the selected center between the anchor Y bounds.", "payload": { "command": "align_axis", "axis": "Y", "mode": "CENTER", "modifier": "GEOCENTER" } },
     { "slot": "center_artboard", "label": "Art", "tooltip": "Center on the active artboard.", "payload": { "command": "center_artboard" } },
     { "slot": "center_everything", "label": "Anchor", "tooltip": "Center on the stored FlowCell anchor.", "payload": { "command": "center_all" } },
     { "slot": "toggle_group", "label": "Group", "tooltip": "Toggle moving the selection as one virtual group.", "payload": { "command": "status" } }
@@ -81,11 +81,7 @@
           "command": "align_axis",
           "axis": "X",
           "mode": "MIN",
-          "modifier": {
-            "origin": {
-              "$field": "x_origin_active"
-            }
-          },
+          "modifier": "",
           "group": {
             "$field": "group"
           }
@@ -109,11 +105,7 @@
           "command": "align_axis",
           "axis": "X",
           "mode": "MAX",
-          "modifier": {
-            "origin": {
-              "$field": "x_origin_active"
-            }
-          },
+          "modifier": "",
           "group": {
             "$field": "group"
           }
@@ -132,10 +124,8 @@
         }
       },
       "x_geo": {
-        "toggleFields": [
-          "x_origin_active"
-        ],
-        "execute": false
+        "execute": true,
+        "payloadTemplate": { "command": "align_axis", "axis": "X", "mode": "CENTER", "modifier": "ORIGIN", "group": { "$field": "group" } }
       },
       "y_min": {
         "execute": true,
@@ -143,11 +133,7 @@
           "command": "align_axis",
           "axis": "Y",
           "mode": "MIN",
-          "modifier": {
-            "origin": {
-              "$field": "y_origin_active"
-            }
-          },
+          "modifier": "",
           "group": {
             "$field": "group"
           }
@@ -171,11 +157,7 @@
           "command": "align_axis",
           "axis": "Y",
           "mode": "MAX",
-          "modifier": {
-            "origin": {
-              "$field": "y_origin_active"
-            }
-          },
+          "modifier": "",
           "group": {
             "$field": "group"
           }
@@ -194,10 +176,8 @@
         }
       },
       "y_geo": {
-        "toggleFields": [
-          "y_origin_active"
-        ],
-        "execute": false
+        "execute": true,
+        "payloadTemplate": { "command": "align_axis", "axis": "Y", "mode": "CENTER", "modifier": "ORIGIN", "group": { "$field": "group" } }
       },
       "center_artboard": {
         "execute": true,

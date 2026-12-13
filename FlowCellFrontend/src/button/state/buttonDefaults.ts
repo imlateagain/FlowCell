@@ -153,16 +153,14 @@ export function ensureMainPageSkinDefaults(document: ButtonStateDocument): boole
   }
   // This exact bundled record default was host-assigned by the former global migration.
   // User skin assignment writes placement overrides, never Button.defaultSkinId.
-  if (!mainKey || BUTTON_SKIN_SECTION_ORDER.every((section) => mainKey[section] === MAIN_KEY_BUTTON_SKIN[section])) {
-    if (document.settings.defaultSkinId === MAIN_KEY_BUTTON_SKIN_ID) {
-      document.settings.defaultSkinId = DEFAULT_BUTTON_SKIN_ID;
-      changed = true;
-    }
-    for (const button of Object.values(document.buttons)) {
-      if (button.defaultSkinId !== MAIN_KEY_BUTTON_SKIN_ID) continue;
-      button.defaultSkinId = DEFAULT_BUTTON_SKIN_ID;
-      changed = true;
-    }
+  if (document.settings.defaultSkinId === MAIN_KEY_BUTTON_SKIN_ID) {
+    document.settings.defaultSkinId = DEFAULT_BUTTON_SKIN_ID;
+    changed = true;
+  }
+  for (const button of Object.values(document.buttons)) {
+    if (button.defaultSkinId !== MAIN_KEY_BUTTON_SKIN_ID) continue;
+    button.defaultSkinId = DEFAULT_BUTTON_SKIN_ID;
+    changed = true;
   }
   return changed;
 }

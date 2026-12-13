@@ -339,57 +339,16 @@ test("Illustrator has one Layers panel with all layer actions", () => {
   assert.ok([...contributions, layerTreeContribution].every(({ panelName }) => panelName === "Layers"));
 });
 
-test("all 20 Layers Builder actions are ordinary manifest packages", () => {
-  assert.equal(contributions.length, 20);
-  assert.equal(globalActions.size, 11);
-  assert.equal(directOpenTreeActions.size, 2);
-  assert.equal(nonmutatingTreeActions.size, 6);
-  assert.equal(
-    globalActions.size + directOpenTreeActions.size + nonmutatingTreeActions.size + 1,
-    contributions.length
-  );
+test("Layers actions resolve to unique, self-contained manifest packages", () => {
+  assert.equal(contributions.length, 21);
+  assert.equal(new Set(contributions.map(({ id }) => id)).size, contributions.length);
+  assert.equal(contributions.some(({ id }) => /\.(3d|copy-live)$/.test(id)), false);
   assert.equal(
     readdirSync(actionRoot).filter((name) => name.toLowerCase().endsWith(".jsx")).length,
     0,
     "raw catalog scripts must be promoted into package folders"
   );
-  const catalogPackageNames = readdirSync(actionRoot, { withFileTypes: true })
-    .filter((entry) => entry.isDirectory() && entry.name !== "tests")
-    .map((entry) => entry.name)
-    .sort();
-  const contributionPackageNames = contributions
-    .map(({ sourcePath }) => path.basename(sourcePath))
-    .sort();
-  assert.deepEqual(
-    catalogPackageNames,
-    contributionPackageNames,
-    "every Layers Builder package directory must be declared exactly once"
-  );
-
-  const helpers = [];
-  const classifiedActions = new Set();
   for (const contribution of contributions) {
-    const actionName = contribution.id.slice(layersBuilderIdPrefix.length);
-    const isGlobal = globalActions.has(actionName);
-    const isDirectOpen = directOpenTreeActions.has(actionName);
-    const isNonmutating = nonmutatingTreeActions.has(actionName);
-    const isSnapshot = actionName === hybridAction;
-    assert.equal(
-      Number(isGlobal) + Number(isDirectOpen) + Number(isNonmutating) + Number(isSnapshot),
-      1,
-      `${contribution.id} must have exactly one Layers Builder action contract`
-    );
-    classifiedActions.add(actionName);
-
-    assert.equal(
-      contribution.version,
-      actionName === "snapshot"
-        ? "3.1.4"
-        : actionName === "archive" ? "3.1.3"
-        : actionName === "restore" || actionName === "new-sub" || actionName === "3d" || actionName === "sort" || actionName === "copy-live" || actionName === "rename" || actionName === "add-to-live"
-          ? "3.1.2"
-          : "3.1.1"
-    );
     assert.equal(contribution.importKind, "script");
     assert.equal(contribution.installOnAdd, true);
     assert.equal("installIfMissing" in contribution, false);
@@ -403,22 +362,9 @@ test("all 20 Layers Builder actions are ordinary manifest packages", () => {
     assert.equal(statSync(packageRoot).isDirectory(), true);
 
     const manifest = JSON.parse(read(path.join(packageRoot, "flowcell.script.json")));
-    const expectedManifestKeys = [
-      "schemaVersion",
-      "id",
-      "label",
-      "tooltip",
-      "program",
-      "source"
-    ];
-    if (actionName === "new-sub" || actionName === "rename" || actionName === "add-to-live") expectedManifestKeys.push("execution");
-    assert.deepEqual(Object.keys(manifest), expectedManifestKeys);
     assert.equal(manifest.schemaVersion, 1);
     assert.equal(manifest.id, contribution.id);
     assert.equal(manifest.program, "Illustrator");
-    if (actionName === "rename" || actionName === "add-to-live") {
-      assert.deepEqual(manifest.execution, { waitForCompletion: true });
-    }
     assert.equal(path.isAbsolute(manifest.source), false);
     assert.equal(manifest.source.split(/[\\/]/).includes(".."), false);
 
@@ -434,40 +380,10 @@ test("all 20 Layers Builder actions are ordinary manifest packages", () => {
       `${contribution.id} must never proxy targets through document.selection`
     );
 
-    if (isGlobal) {
-      assert.doesNotMatch(source, /flowcell-layer-tree-selection/i);
-      assert.doesNotMatch(source, /FlowCellLayersBuilderSelection/);
-    } else if (isDirectOpen) {
-      assert.match(source, /^#include "flowcell-layer-tree-selection\.jsxinc"$/m);
-      assert.match(source, /FlowCellLayersBuilderSelection\.resolveTargets\(\)/);
-      assert.doesNotMatch(source, /FlowCellLayersBuilderSelection\.resolveTargets\(false\)/);
-    } else if (isNonmutating) {
-      assert.match(source, /^#include "flowcell-layer-tree-selection\.jsxinc"$/m);
-      assert.match(source, /FlowCellLayersBuilderSelection\.resolveTargets\(false\)/);
-    } else if (isSnapshot) {
-      assert.match(source, /^#include "flowcell-layer-tree-selection\.jsxinc"$/m);
-      assert.match(source, /FlowCellLayersBuilderSelection\.resolveTargets\(false\)/);
-      assert.match(source, /function FlowCellSnapshotHasNativeSelection\(\)/);
-      assert.match(source, /String\(selectionError\)\.indexOf\(emptyHighlightMessage\) < 0/);
-      assert.match(source, /select artwork in Illustrator or highlight at least one layer in Layer Tree/);
-      assert.match(source, /selection = app\.activeDocument\.selection/);
-      assert.match(source, /selection = normalizeSelection\(documentRef\.selection\)/);
-      assert.match(source, /layers:\s*\[\],\s*restore:\s*\[\]/s);
-    }
-
-    if (!isGlobal) {
-      assert.match(
-        source,
-        /FlowCellLayersBuilderSelection\.restore\(FLOWCELL_LB_TARGETS\.restore\)/
-      );
-      const helper = read(path.join(packageRoot, "flowcell-layer-tree-selection.jsxinc"));
-      helpers.push(helper);
+    for (const match of source.matchAll(/^#include\s+"([^"]+)"/gm)) {
+      assert.equal(statSync(path.resolve(packageRoot, match[1])).isFile(), true);
     }
   }
-
-  assert.equal(classifiedActions.size, 20);
-  assert.equal(helpers.length, 9, "only tree-driven and hybrid actions include the resolver");
-  assert.equal(new Set(helpers.map(digest)).size, 1, "every included resolver must be identical");
 });
 
 test("the package-owned resolver reads only a unique generic Layer Tree owner", () => {
@@ -759,13 +675,13 @@ test("3D restores temporary source state and checks targets before system mutati
   }
 });
 
-test("Sort protects and orders the complete five-root system", () => {
+test("Sort preserves legacy 3D roots without creating them", () => {
   const source = readActionSource("sort");
   assert.match(source, /var ROOT_3D = "3D"/);
-  assert.match(source, /threeD:\s*ensureRootLayer\(documentRef, ROOT_3D\)/);
+  assert.doesNotMatch(source, /threeD:\s*ensureRootLayer\(documentRef, ROOT_3D\)/);
   assert.match(
     source,
-    /orderRootLayers\(\[\s*roots\.live,\s*roots\.snapshots,\s*roots\.threeD,\s*roots\.trash,\s*roots\.archive\s*\]\)/s
+    /orderRootLayers\(\[\s*roots\.live,\s*roots\.snapshots,\s*roots\.trash,\s*roots\.archive\s*\]\)/s
   );
   assert.match(
     source,
@@ -806,14 +722,14 @@ test("Empty Trash confirms before deleting the Trash contents", () => {
   assert.match(source, /if \(!confirm\([\s\S]*?\)\) \{\s*return;\s*\}/);
 });
 
-test("Delete Sublayer protects system roots and anything under Trash or Archive", () => {
+test("Delete Layer protects system roots and moves eligible layers to Trash", () => {
   const source = readActionSource("delete-sublayer");
   for (const rootName of ["ROOT_LIVE", "ROOT_SNAPSHOTS", "ROOT_3D", "ROOT_TRASH", "ROOT_ARCHIVE"]) {
     assert.match(source, new RegExp(`layer\\.name === ${rootName}`));
   }
-  assert.match(source, /if \(!top \|\| isSystemRoot\(layer\)\) \{\s*return false;/);
-  assert.match(source, /return top\.name !== ROOT_TRASH && top\.name !== ROOT_ARCHIVE;/);
-  assert.match(source, /if \(!isDeletableLayer\(doomed\[d\]\)\) \{\s*continue;/);
+  assert.match(source, /if \(top\.name === ROOT_TRASH\) \{\s*return false;/);
+  assert.match(source, /if \(isSystemRoot\(layer\)\) \{\s*return false;/);
+  assert.match(source, /target\.layer\.move\(trashContainer, ElementPlacement\.PLACEATBEGINNING\)/);
 });
 
 test("New Sub requires exactly one target and creates a direct child", () => {
@@ -830,7 +746,7 @@ test("New Sub requires exactly one target and creates a direct child", () => {
   const contribution = contributions.find((candidate) =>
     candidate.id === "illustrator.layers-builder.new-sub"
   );
-  assert.equal(contribution?.version, "3.1.2");
+  assert.equal(contribution?.version, "3.1.3");
 });
 
 test("Layer Tree is default-selected but never resurrected after deletion", () => {

@@ -386,6 +386,7 @@ export async function openInstalledPageWindow(args: {
   alwaysOnTop: boolean;
   openOnHold?: boolean;
   frameless?: boolean;
+  showInTaskbar?: boolean;
   anchorToButton?: boolean;
   anchor?: FlowCellBounds;
   bounds?: FlowCellBounds;
@@ -432,7 +433,7 @@ export async function openInstalledPageWindow(args: {
       minimumWidth: args.minWidth,
       minimumHeight: args.minHeight,
       decorations: !args.frameless,
-      skipTaskbar: Boolean(args.frameless),
+      skipTaskbar: Boolean(args.frameless && !args.showInTaskbar),
       focusOnOpen: !args.openOnHold,
       programName: args.programName,
       alwaysOnTop: args.alwaysOnTop,
@@ -465,6 +466,7 @@ export interface InstalledPageOpenDescriptor {
     alwaysOnTop: boolean;
     openOnHold?: boolean;
     frameless?: boolean;
+    showInTaskbar?: boolean;
     anchorToButton?: boolean;
   };
 }
@@ -509,6 +511,7 @@ export async function resolveAndOpenInstalledPageWindow(args: {
     alwaysOnTop: descriptor.window.alwaysOnTop,
     openOnHold: descriptor.window.openOnHold,
     frameless: descriptor.window.frameless,
+    showInTaskbar: descriptor.window.showInTaskbar,
     anchorToButton: descriptor.window.anchorToButton
   });
 }

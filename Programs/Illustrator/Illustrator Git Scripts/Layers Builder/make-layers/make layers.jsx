@@ -5,12 +5,11 @@
 #target illustrator
 
 /*
- * Ensures the top-level Live, Snapshots, 3D, Trash, and Archive layers exist,
- * then anchors those root layers top-to-bottom as Live, Snapshots, 3D, Trash,
- * Archive so 3D stays directly below Snapshots.
+ * Ensures the top-level Live, Snapshots, Trash, and Archive layers exist,
+ * then anchors those root layers in that order.
  */
 (function () {
-    var SCRIPT_VERSION = "2026-03-28 keep 3D below Snapshots";
+    var SCRIPT_VERSION = "2026-12-12 four system roots";
 
     if (app.documents.length === 0) {
         return;
@@ -18,19 +17,16 @@
 
     var doc = app.activeDocument;
     var rootLayers;
-    var threeDLayer;
     var trashLayer;
     var archiveLayer;
 
     try {
         rootLayers = ensureRootLayers(doc);
-        threeDLayer = rootLayers.threeD;
         trashLayer = rootLayers.trash;
         archiveLayer = rootLayers.archive;
 
         writeDebug("Run " + SCRIPT_VERSION + " on " + safeDocName(doc));
         orderRootLayers(rootLayers);
-        setSystemLayerState(threeDLayer, true, false);
         setSystemLayerState(trashLayer, false, true);
         setSystemLayerState(archiveLayer, false, true);
     } catch (err) {
@@ -41,7 +37,6 @@
         return {
             live: ensureRootLayer(documentRef, "Live"),
             snapshots: ensureRootLayer(documentRef, "Snapshots"),
-            threeD: ensureRootLayer(documentRef, "3D"),
             trash: ensureRootLayer(documentRef, "Trash"),
             archive: ensureRootLayer(documentRef, "Archive")
         };
@@ -74,7 +69,6 @@
         var orderedLayers = [
             rootLayerMap.live,
             rootLayerMap.snapshots,
-            rootLayerMap.threeD,
             rootLayerMap.trash,
             rootLayerMap.archive
         ];
@@ -86,10 +80,9 @@
         }
 
         moveLayerBeforeSibling(rootLayerMap.live, rootLayerMap.snapshots);
-        moveLayerBeforeSibling(rootLayerMap.snapshots, rootLayerMap.threeD);
-        moveLayerBeforeSibling(rootLayerMap.threeD, rootLayerMap.trash);
+        moveLayerBeforeSibling(rootLayerMap.snapshots, rootLayerMap.trash);
         moveLayerBeforeSibling(rootLayerMap.trash, rootLayerMap.archive);
-        writeDebug("Root order anchored as Live > Snapshots > 3D > Trash > Archive");
+        writeDebug("Root order anchored as Live > Snapshots > Trash > Archive");
     }
 
     function prepareLayerForMove(layer) {

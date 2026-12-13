@@ -51,7 +51,6 @@
         orderRootLayers([
             roots.live,
             roots.snapshots,
-            roots.threeD,
             roots.trash,
             roots.archive
         ]);
@@ -239,7 +238,6 @@
         return {
             live: ensureRootLayer(documentRef, ROOT_LIVE),
             snapshots: ensureRootLayer(documentRef, ROOT_SNAPSHOTS),
-            threeD: ensureRootLayer(documentRef, ROOT_3D),
             trash: ensureRootLayer(documentRef, ROOT_TRASH),
             archive: ensureRootLayer(documentRef, ROOT_ARCHIVE)
         };
@@ -250,8 +248,6 @@
         rootLayers.live.locked = false;
         rootLayers.snapshots.visible = true;
         rootLayers.snapshots.locked = false;
-        rootLayers.threeD.visible = true;
-        rootLayers.threeD.locked = false;
         rootLayers.trash.visible = true;
         rootLayers.trash.locked = false;
         rootLayers.archive.visible = true;

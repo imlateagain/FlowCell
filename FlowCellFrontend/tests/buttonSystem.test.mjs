@@ -8283,7 +8283,7 @@ test("tool-set child activation uses the functional host and applies only declar
   }
 });
 
-test("Illustrator Ill Align keeps Origin modes independent and makes Surface an immediate opposite-side action", async () => {
+test("Illustrator Ill Align makes Origin and Surface immediate opposite-side actions", async () => {
   const manifestPath = join(
     frontendRoot,
     "..",
@@ -8391,43 +8391,45 @@ test("Illustrator Ill Align keeps Origin modes independent and makes Surface an 
       fields,
       fieldValues: initialValues
     });
-    assert.equal(originOn.fieldValues.x_origin_active, true);
-    assert.equal(isToolSetChildStateSelected(xOrigin, originOn.fieldValues), true);
+    assert.equal(originOn.executed, true);
+    assert.equal(originOn.fieldValues.x_origin_active, false);
+    assert.equal(isToolSetChildStateSelected(xOrigin, originOn.fieldValues), false);
+    assert.equal(receivedPayload.modifier, "ORIGIN");
     assert.equal(isToolSetChildStateSelected(xSurface, originOn.fieldValues), false);
 
     await executeButtonRecord(xMax, "click", {
       fields,
       fieldValues: originOn.fieldValues
     });
-    assert.equal(dispatchCount, 3);
-    assert.deepEqual(receivedPayload.modifier, { origin: true });
+    assert.equal(dispatchCount, 4);
+    assert.equal(receivedPayload.modifier, "");
     assert.equal(receivedPayload.mode, "MAX");
 
     const yOriginOn = await executeButtonRecord(yOrigin, "click", {
       fields,
       fieldValues: originOn.fieldValues
     });
-    assert.equal(dispatchCount, 3);
-    assert.equal(yOriginOn.fieldValues.x_origin_active, true);
-    assert.equal(yOriginOn.fieldValues.y_origin_active, true);
-    assert.equal(isToolSetChildStateSelected(xOrigin, yOriginOn.fieldValues), true);
-    assert.equal(isToolSetChildStateSelected(yOrigin, yOriginOn.fieldValues), true);
+    assert.equal(dispatchCount, 5);
+    assert.equal(yOriginOn.fieldValues.x_origin_active, false);
+    assert.equal(yOriginOn.fieldValues.y_origin_active, false);
+    assert.equal(isToolSetChildStateSelected(xOrigin, yOriginOn.fieldValues), false);
+    assert.equal(isToolSetChildStateSelected(yOrigin, yOriginOn.fieldValues), false);
 
     const xSurfaceWithOrigins = await executeButtonRecord(xSurface, "click", {
       fields,
       fieldValues: yOriginOn.fieldValues
     });
-    assert.equal(dispatchCount, 4);
+    assert.equal(dispatchCount, 6);
     assert.equal(receivedPayload.modifier, "SURFACE");
     assert.equal(receivedPayload.group, false);
-    assert.equal(xSurfaceWithOrigins.fieldValues.x_origin_active, true);
-    assert.equal(xSurfaceWithOrigins.fieldValues.y_origin_active, true);
+    assert.equal(xSurfaceWithOrigins.fieldValues.x_origin_active, false);
+    assert.equal(xSurfaceWithOrigins.fieldValues.y_origin_active, false);
 
     await executeButtonRecord(xSurface, "click", {
       fields,
       fieldValues: groupOn.fieldValues
     });
-    assert.equal(dispatchCount, 5);
+    assert.equal(dispatchCount, 7);
     assert.equal(receivedPayload.group, true);
 
     const originOff = await executeButtonRecord(xOrigin, "click", {
@@ -8435,7 +8437,7 @@ test("Illustrator Ill Align keeps Origin modes independent and makes Surface an 
       fieldValues: yOriginOn.fieldValues
     });
     assert.equal(originOff.fieldValues.x_origin_active, false);
-    assert.equal(originOff.fieldValues.y_origin_active, true);
+    assert.equal(originOff.fieldValues.y_origin_active, false);
     assert.equal(isToolSetChildStateSelected(xOrigin, originOff.fieldValues), false);
     assert.equal(isToolSetChildStateSelected(xSurface, originOff.fieldValues), false);
   } finally {
@@ -8965,6 +8967,7 @@ test("Illustrator Rotate keeps instant presets beside one inline-value Button", 
       fieldValues: copyOnResult.fieldValues
     });
     assert.equal(presetResult.executed, true);
+    assert.equal(isToolSetChildStateSelected(childFor("preset_45"), presetResult.fieldValues), false);
     assert.equal(presetResult.fieldValues.operation_mode, "TRANSFORM");
     assert.equal(presetResult.fieldValues.value, 45);
     assert.equal(receivedPayload.command, "apply");
@@ -9079,7 +9082,7 @@ test("Illustrator Ill Align keeps exact edge/origin geometry and flips Surface t
   assert.deepEqual(delta("X", "CENTER", "", selected, anchor), { dx: 130, dy: 0 });
   assert.deepEqual(delta("X", "MAX", "", selected, anchor), { dx: 170, dy: 0 });
   assert.deepEqual(delta("X", "MIN", "GEOCENTER", selected, anchor), { dx: 80, dy: 0 });
-  assert.deepEqual(delta("X", "CENTER", "GEOCENTER", selected, anchor), { dx: 130, dy: 0 });
+  assert.deepEqual(delta("X", "CENTER", "GEOCENTER", selected, anchor), { dx: 180, dy: 0 });
   assert.deepEqual(delta("X", "MAX", "GEOCENTER", selected, anchor), { dx: 180, dy: 0 });
   assert.deepEqual(delta("X", "MIN", "SURFACE", selected, anchor), { dx: 70, dy: 0 });
   assert.deepEqual(delta("X", "CENTER", "SURFACE", selected, anchor), { dx: 190, dy: 0 });
@@ -9088,7 +9091,7 @@ test("Illustrator Ill Align keeps exact edge/origin geometry and flips Surface t
   assert.deepEqual(delta("Y", "CENTER", "", selected, anchor), { dx: 0, dy: 340 });
   assert.deepEqual(delta("Y", "MAX", "", selected, anchor), { dx: 0, dy: 420 });
   assert.deepEqual(delta("Y", "MIN", "GEOCENTER", selected, anchor), { dx: 0, dy: 240 });
-  assert.deepEqual(delta("Y", "CENTER", "GEOCENTER", selected, anchor), { dx: 0, dy: 340 });
+  assert.deepEqual(delta("Y", "CENTER", "GEOCENTER", selected, anchor), { dx: 0, dy: 440 });
   assert.deepEqual(delta("Y", "MAX", "GEOCENTER", selected, anchor), { dx: 0, dy: 440 });
   assert.deepEqual(delta("Y", "MIN", "SURFACE", selected, anchor), { dx: 0, dy: 220 });
   assert.deepEqual(delta("Y", "CENTER", "SURFACE", selected, anchor), { dx: 0, dy: 460 });

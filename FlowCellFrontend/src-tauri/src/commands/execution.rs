@@ -57,6 +57,16 @@ const FUSION_BRIDGE_NOT_RUNNING_MESSAGE: &str =
 #[cfg(windows)]
 const ILLUSTRATOR_BRIDGE_PIPE_PATH: &str = r"\\.\pipe\FlowCell.Illustrator.Bridge.v2";
 #[cfg(windows)]
+fn illustrator_bridge_pipe_name() -> Result<String, String> {
+    if installed_resource_root().is_some() {
+        return Ok("FlowCell.Illustrator.Bridge.v2".to_string());
+    }
+    use std::hash::{Hash, Hasher};
+    let mut hash = std::collections::hash_map::DefaultHasher::new();
+    normalize_path_for_compare(&resolve_programs_root()?).hash(&mut hash);
+    Ok(format!("FlowCell.Illustrator.Bridge.v2.development.{:016x}", hash.finish()))
+}
+#[cfg(windows)]
 const ILLUSTRATOR_BRIDGE_PROTOCOL_VERSION: u64 = 2;
 #[cfg(windows)]
 const ILLUSTRATOR_BRIDGE_STARTUP_WAIT_MS: u64 = 4_000;
@@ -1086,7 +1096,12 @@ fn try_send_illustrator_bridge_request(
                 "Illustrator bridge request is missing requestId.".to_string(),
             )
         })?;
-    let pipe = open_illustrator_bridge_pipe(ILLUSTRATOR_BRIDGE_PIPE_PATH).map_err(|error| {
+    let pipe_path = if installed_resource_root().is_some() {
+        ILLUSTRATOR_BRIDGE_PIPE_PATH.to_string()
+    } else {
+        format!(r"\\.\pipe\{}", illustrator_bridge_pipe_name().map_err(IllustratorBridgeSendFailure::Failed)?)
+    };
+    let pipe = open_illustrator_bridge_pipe(&pipe_path).map_err(|error| {
         let message = format!("Illustrator bridge pipe is unavailable: {error}");
         if error.raw_os_error() == Some(WINDOWS_ERROR_PIPE_BUSY) {
             IllustratorBridgeSendFailure::Busy(message)
@@ -1162,6 +1177,8 @@ fn spawn_illustrator_bridge_process() -> Result<(), String> {
         .arg(&launch_script)
         .arg("-RepoRoot")
         .arg(&launch_root)
+        .arg("-PipeName")
+        .arg(illustrator_bridge_pipe_name()?)
         .arg("-NoPrewarm")
         .current_dir(launch_script.parent().unwrap_or_else(|| Path::new(".")))
         .stdin(Stdio::null())
@@ -1275,6 +1292,23 @@ fn prewarm_illustrator_bridge() -> Result<u32, String> {
         ),
     );
     Ok(bridge_process_id)
+}
+
+#[tauri::command]
+pub(crate) async fn illustrator_versions(prog_id: Option<String>) -> Result<Value, String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        #[cfg(windows)]
+        {
+            ensure_illustrator_bridge_started()?;
+            let request = match prog_id {
+                Some(id) => json!({ "command": "select-version", "progId": id, "requestId": current_precise_timestamp_token() }),
+                None => json!({ "command": "versions", "requestId": current_precise_timestamp_token() }),
+            };
+            wait_for_illustrator_bridge_request(&request, Duration::from_millis(ILLUSTRATOR_BRIDGE_ACTION_WAIT_MS))
+        }
+        #[cfg(not(windows))]
+        { let _ = prog_id; Err("Illustrator connection is only available on Windows.".to_string()) }
+    }).await.map_err(|error| format!("Illustrator version selection failed: {error}"))?
 }
 
 fn prepare_running_program_connection(program_name: &str) -> Result<(), String> {

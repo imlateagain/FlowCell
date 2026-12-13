@@ -3,7 +3,7 @@
 
 (function () {
     function findProgramRoot() {
-        var folder = new File($.fileName).parent;
+        var folder = new File(typeof FLOWCELL_SCRIPT_PATH !== "undefined" ? FLOWCELL_SCRIPT_PATH : $.fileName).parent;
         for (var i = 0; i < 8 && folder; i += 1) {
             var helper = new Folder(folder.fsName + "/HelperScripts");
             var panels = new Folder(folder.fsName + "/Panels");

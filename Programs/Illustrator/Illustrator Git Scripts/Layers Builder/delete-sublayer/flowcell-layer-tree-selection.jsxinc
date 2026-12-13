@@ -342,7 +342,7 @@ var FlowCellLayersBuilderSelection = (function () {
         return result;
     }
 
-    function validateOwnerRecord(recordFile, record, programRoot, programManifest) {
+    function validateOwnerRecord(recordFile, record, programRoot, programManifest, allowEmpty) {
         if (!isObject(record) ||
             record.schemaVersion !== 1 ||
             trim(record.programId).toLowerCase() !== "illustrator" ||
@@ -430,13 +430,13 @@ var FlowCellLayersBuilderSelection = (function () {
         var highlightedKeys = validateStringArray(
             state.value.highlightedKeys,
             "Layer Tree highlightedKeys",
-            false
+            !!allowEmpty
         );
         validateStringArray(state.value.expandedKeys, "Layer Tree expandedKeys", true);
         return highlightedKeys;
     }
 
-    function readHighlightedKeys() {
+    function readHighlightedKeys(allowEmpty) {
         var programRoot = findProgramRoot();
         var programManifest = readProgramManifest(programRoot);
         var panelsRelative = validateRelativePath(programManifest.panelsFolder, "panelsFolder");
@@ -468,7 +468,8 @@ var FlowCellLayersBuilderSelection = (function () {
             matches[0].file,
             matches[0].record,
             programRoot,
-            programManifest
+            programManifest,
+            allowEmpty
         );
     }
 
@@ -521,12 +522,12 @@ var FlowCellLayersBuilderSelection = (function () {
         return layer;
     }
 
-    function resolveTargets(openLayers) {
+    function resolveTargets(openLayers, allowEmpty) {
         if (app.documents.length === 0) {
             fail("open an Illustrator document before running this action.");
         }
         var documentRef = app.activeDocument;
-        var keys = readHighlightedKeys();
+        var keys = readHighlightedKeys(allowEmpty);
         var restoreList = [];
         var layers = [];
         try {

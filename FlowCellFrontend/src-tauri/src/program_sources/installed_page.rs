@@ -59,6 +59,8 @@ pub(crate) struct InstalledPageWindow {
     #[serde(default, skip_serializing_if = "is_false")]
     pub frameless: bool,
     #[serde(default, skip_serializing_if = "is_false")]
+    pub show_in_taskbar: bool,
+    #[serde(default, skip_serializing_if = "is_false")]
     pub anchor_to_button: bool,
 }
 
@@ -2735,6 +2737,7 @@ mod tests {
                 always_on_top: false,
                 open_on_hold: false,
                 frameless: false,
+                show_in_taskbar: false,
                 anchor_to_button: false,
             },
             actions: vec![InstalledPageAction {

@@ -8,7 +8,7 @@
 var FLOWCELL_LB_TARGETS = FlowCellLayersBuilderSelection.resolveTargets(false);
 
 try {
-// Description: Restore the selected snapshot while moving the current Live version to Trash.
+// Description: Swap the selected snapshot with the current Live version.
 
 #target illustrator
 
@@ -68,6 +68,11 @@ try {
         var targetName = target.name;
         var existingLiveLayer = findLiveTargetLayer(rootLayers.live, targetName);
         var directLiveItems = findDirectItemsByTargetName(rootLayers.live, targetName);
+        if (getTopLevelAncestor(target.sourceLayer) === rootLayers.snapshots &&
+                isOperationalLayerName(target.sourceLayer.name)) {
+            swapSnapshot(rootLayers, target, existingLiveLayer, directLiveItems);
+            return;
+        }
         var incomingLayer = null;
         var liveDisplayName = formatLiveTargetName(targetName, target.versionNote);
         var originalName = existingLiveLayer ? existingLiveLayer.name : "";
@@ -158,6 +163,82 @@ try {
                 throw new Error("Restore failed: " + err + "; rollback failed: " + rollbackErrors.join(", "));
             }
             throw err;
+        }
+    }
+
+    function swapSnapshot(rootLayers, target, liveLayer, directItems) {
+        var snapshot = target.sourceLayer;
+        var parent = snapshot.parent;
+        var snapshotName = snapshot.name;
+        var snapshotState = captureBranchState(snapshot);
+        var liveName = liveLayer ? liveLayer.name : target.name;
+        var liveState = liveLayer ? captureBranchState(liveLayer) : null;
+        var ancestorStates = [];
+        var itemStates = [];
+        var createdLiveLayer = false;
+        var i;
+        var ancestor = parent;
+        while (ancestor && ancestor.typename === "Layer") {
+            ancestorStates.push({ ref: ancestor, visible: ancestor.visible, locked: ancestor.locked });
+            ancestor.visible = true;
+            ancestor.locked = false;
+            ancestor = ancestor.parent;
+        }
+        try {
+            rootLayers.live.visible = true;
+            rootLayers.live.locked = false;
+            unlockBranchFromState(snapshotState);
+            if (!liveLayer && directItems.length === 0) {
+                throw new Error("No matching Live artwork to swap with the selected snapshot.");
+            }
+            if (!liveLayer) {
+                liveLayer = rootLayers.live.layers.add();
+                liveLayer.name = liveName;
+                createdLiveLayer = true;
+            } else {
+                unlockBranchFromState(liveState);
+            }
+            for (i = directItems.length - 1; i >= 0; i -= 1) {
+                var itemState = captureItemState(directItems[i]);
+                itemStates.push(itemState);
+                unlockItemFromState(itemState);
+                directItems[i].move(liveLayer, ElementPlacement.PLACEATEND);
+                restoreItemState(itemState);
+            }
+            snapshot.move(rootLayers.live, ElementPlacement.PLACEATEND);
+            snapshot.name = formatLiveTargetName(target.name, target.versionNote);
+            liveLayer.move(parent, ElementPlacement.PLACEATEND);
+            liveLayer.name = snapshotName;
+            restoreBranchState(snapshotState);
+            snapshot.visible = true;
+            snapshot.locked = false;
+            if (liveState) restoreBranchState(liveState);
+            logLine("Swapped snapshot and Live for " + target.name);
+        } catch (error) {
+            var rollbackErrors = [];
+            try {
+                if (liveLayer && liveLayer.parent !== rootLayers.live) liveLayer.move(rootLayers.live, ElementPlacement.PLACEATEND);
+                if (liveLayer) liveLayer.name = liveName;
+            } catch (liveError) { rollbackErrors.push("Live: " + liveError); }
+            try {
+                if (snapshot.parent !== parent) snapshot.move(parent, ElementPlacement.PLACEATEND);
+                snapshot.name = snapshotName;
+            } catch (snapshotError) { rollbackErrors.push("snapshot: " + snapshotError); }
+            for (i = itemStates.length - 1; i >= 0; i -= 1) {
+                try {
+                    unlockItemFromState(itemStates[i]);
+                    if (itemStates[i].ref.parent !== rootLayers.live) itemStates[i].ref.move(rootLayers.live, ElementPlacement.PLACEATEND);
+                } catch (itemError) { rollbackErrors.push("item: " + itemError); }
+                finally { restoreItemState(itemStates[i]); }
+            }
+            restoreBranchState(snapshotState);
+            if (liveState) restoreBranchState(liveState);
+            if (createdLiveLayer) logLine("Retained temporary Live layer after rollback for safety.");
+            throw new Error("Snapshot swap failed: " + error + (rollbackErrors.length ? "; rollback failed: " + rollbackErrors.join(", ") : ""));
+        } finally {
+            for (i = ancestorStates.length - 1; i >= 0; i -= 1) {
+                try { ancestorStates[i].ref.visible = ancestorStates[i].visible; ancestorStates[i].ref.locked = ancestorStates[i].locked; } catch (ignoreAncestor) {}
+            }
         }
     }
 

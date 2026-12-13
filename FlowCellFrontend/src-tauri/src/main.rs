@@ -377,6 +377,7 @@ fn main() {
             run_toolset_action,
             query_toolset_state,
             connect_running_layout_programs,
+            illustrator_versions,
             program_sources::execute::run_program_capability_action,
             program_sources::execute::set_program_capability_state,
             program_sources::installed_page::resolve_installed_page,

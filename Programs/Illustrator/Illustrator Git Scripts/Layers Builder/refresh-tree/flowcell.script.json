@@ -1,0 +1,11 @@
+{
+  "schemaVersion": 1,
+  "id": "illustrator.layers-builder.refresh-tree",
+  "label": "Refresh",
+  "tooltip": "Refresh the Illustrator Layer Tree.",
+  "program": "Illustrator",
+  "source": "refresh.jsx",
+  "execution": {
+    "waitForCompletion": true
+  }
+}

@@ -35,6 +35,7 @@ import {
   programPopoutGradientProjection
 } from "./programPopoutGradient.js";
 import { readProgramPopoutSkinSurfaceColor } from "./programPopoutPalette.js";
+import { DEFAULT_BUTTON_SKIN_ID } from "../button/skins/defaultButtonSkin.js";
 
 export type { ProgramPopoutThemeSettings } from "../button/types.js";
 
@@ -572,12 +573,22 @@ export function resolveProgramPopoutThemeOverride(
       ...(settings.activeSwap !== undefined ? { activeSwap: settings.activeSwap } : {})
     };
   }
+  const button = document.buttons[placement.buttonId];
+  const usesDefaultSkin = !original && (placement.skinOverrideId ?? button?.defaultSkinId) === DEFAULT_BUTTON_SKIN_ID;
+  const defaultGray: ButtonThemeOverride | undefined = usesDefaultSkin ? {
+    colors: { surface: "#E6E6E6", text: "#191919" },
+    idleEnabled: true, idleColor: "#FFFFFFCC", idleHighlightAmount: 0, idleGlowAmount: 28,
+    hoverEnabled: true, hoverColor: "#FFFFFFCC", hoverHighlightAmount: 75, hoverGlowAmount: 51,
+    activeEnabled: true, activeColor: "#FFFFFFCC", activeHighlightAmount: 661, activeGlowAmount: 39,
+    activeColors: { surface: "#ABABAB", text: "#000000" }, activeSwap: false
+  } : undefined;
   return colorOverride ? {
     hoverEnabled: null,
     activeEnabled: null,
     hoverColor: null,
     activeColor: null,
+    ...defaultGray,
     ...original,
-    colors: { ...original?.colors, ...colorOverride }
-  } : original;
+    colors: { ...defaultGray?.colors, ...original?.colors, ...colorOverride }
+  } : defaultGray ? { ...defaultGray, ...original, colors: { ...defaultGray.colors, ...original?.colors } } : original;
 }

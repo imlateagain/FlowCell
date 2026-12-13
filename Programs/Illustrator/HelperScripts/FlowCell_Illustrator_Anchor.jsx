@@ -80,6 +80,9 @@
         }
     }
     function readCommand() {
+        if (typeof FLOWCELL_ARGS !== "undefined" && FLOWCELL_ARGS && FLOWCELL_ARGS.command) {
+            return FLOWCELL_ARGS;
+        }
         if (typeof FLOWCELL_ILLUSTRATOR_ANCHOR_COMMAND !== "undefined" && FLOWCELL_ILLUSTRATOR_ANCHOR_COMMAND) {
             var inlineCommand = FLOWCELL_ILLUSTRATOR_ANCHOR_COMMAND;
             try { FLOWCELL_ILLUSTRATOR_ANCHOR_COMMAND = null; } catch (ignored) {}
@@ -170,6 +173,9 @@
                 if (mode === "MAX") { return { dx: a.right - b.left, dy: 0 }; }
                 return b.centerX <= a.centerX ? { dx: a.right - b.left, dy: 0 } : { dx: a.left - b.right, dy: 0 };
             }
+            if ((mod === "GEOCENTER" || mod === "ORIGIN") && mode === "CENTER") {
+                return b.centerX <= a.centerX ? { dx: a.right - b.centerX, dy: 0 } : { dx: a.left - b.centerX, dy: 0 };
+            }
             if (mode === "CENTER") { return { dx: a.centerX - b.centerX, dy: 0 }; }
             if (mod === "GEOCENTER" || mod === "ORIGIN") {
                 if (mode === "MIN") { return { dx: a.left - b.centerX, dy: 0 }; }
@@ -183,6 +189,9 @@
             if (mode === "MIN") { return { dx: 0, dy: a.bottom - b.top }; }
             if (mode === "MAX") { return { dx: 0, dy: a.top - b.bottom }; }
             return b.centerY <= a.centerY ? { dx: 0, dy: a.top - b.bottom } : { dx: 0, dy: a.bottom - b.top };
+        }
+        if ((mod === "GEOCENTER" || mod === "ORIGIN") && mode === "CENTER") {
+            return b.centerY <= a.centerY ? { dx: 0, dy: a.top - b.centerY } : { dx: 0, dy: a.bottom - b.centerY };
         }
         if (mode === "CENTER") { return { dx: 0, dy: a.centerY - b.centerY }; }
         if (mod === "GEOCENTER" || mod === "ORIGIN") {

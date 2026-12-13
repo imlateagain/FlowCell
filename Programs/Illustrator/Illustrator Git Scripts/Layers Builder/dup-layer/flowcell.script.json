@@ -1,0 +1,11 @@
+{
+  "schemaVersion": 1,
+  "id": "illustrator.layers-builder.dup-layer",
+  "label": "Dup Layer",
+  "tooltip": "Duplicate selected objects' owning layers or highlighted Layer Tree layers.",
+  "program": "Illustrator",
+  "source": "dup layer.jsx",
+  "execution": {
+    "waitForCompletion": true
+  }
+}

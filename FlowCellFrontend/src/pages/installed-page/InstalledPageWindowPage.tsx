@@ -45,6 +45,7 @@ export interface InstalledPageDescriptor {
     minWidth: number;
     minHeight: number;
     frameless?: boolean;
+    showInTaskbar?: boolean;
     alwaysOnTop: boolean;
   };
   declaredResourcePaths: string[];
@@ -433,7 +434,7 @@ export default function InstalledPageWindowPage({
   const themeRequests = useRef(new Map<string, { resolve: (value: unknown) => void; reject: (error: Error) => void; timer: ReturnType<typeof setTimeout>; operation: string }>());
   const readBounds = () => {
     const rect = hostRef.current?.getBoundingClientRect();
-    if (!embedded || !rect) return undefined;
+    if ((!embedded && !(descriptor?.window.frameless && descriptor.window.showInTaskbar)) || !rect) return undefined;
     const ratio = window.devicePixelRatio || 1;
     return { visible: visibleRef.current && rect.width > 0 && rect.height > 0, x: Math.max(0, Math.round(rect.left * ratio)), y: Math.max(0, Math.round(rect.top * ratio)),
       width: Math.max(1, Math.round(rect.width * ratio)), height: Math.max(1, Math.round(rect.height * ratio)) };
@@ -794,7 +795,21 @@ export default function InstalledPageWindowPage({
       </main>
     );
   }
-  if (!descriptor || !isolationVerified) {
+  if (!descriptor) {
+    return <main ref={hostRef} className="installed-page-host installed-page-host--loading">Loading installed page…</main>;
+  }
+  if (!embedded && descriptor.window.frameless && descriptor.window.showInTaskbar) {
+    const directions = ["North", "South", "East", "West", "NorthEast", "NorthWest", "SouthEast", "SouthWest"] as const;
+    return <div className="installed-page-resize-shell">
+      <main ref={hostRef} className={`installed-page-host installed-page-host--resizable${isolationVerified ? "" : " installed-page-host--loading"}`} aria-label={descriptor.window.title}>{isolationVerified ? null : "Loading installed page…"}</main>
+      {directions.map((direction) => <div key={direction} className={`installed-page-resize-handle installed-page-resize-handle--${direction}`} onPointerDown={(event) => {
+        if (event.button !== 0) return;
+        event.preventDefault();
+        void getCurrentWindow().startResizeDragging(direction);
+      }} />)}
+    </div>;
+  }
+  if (!isolationVerified) {
     return <main ref={hostRef} className="installed-page-host installed-page-host--loading">Loading installed page…</main>;
   }
   return <main ref={hostRef} className="installed-page-host" aria-label={descriptor.window.title} />;

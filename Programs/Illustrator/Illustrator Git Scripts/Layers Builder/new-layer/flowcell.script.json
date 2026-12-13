@@ -1,0 +1,11 @@
+{
+  "schemaVersion": 1,
+  "id": "illustrator.layers-builder.new-layer",
+  "label": "+ Layer",
+  "tooltip": "Create a named top-level Illustrator layer.",
+  "program": "Illustrator",
+  "source": "new layer.jsx",
+  "execution": {
+    "waitForCompletion": true
+  }
+}

@@ -29,7 +29,9 @@
       "width": 360,
       "height": 640,
       "minWidth": 300,
-      "minHeight": 420
+      "minHeight": 420,
+      "frameless": true,
+      "showInTaskbar": true
     },
     "actions": [
       {

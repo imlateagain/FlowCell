@@ -56,6 +56,57 @@
   "supportsToolsetManifests": true,
   "bundledSources": [
     {
+      "id": "illustrator.layers-builder.new-layer",
+      "version": "1.0.0",
+      "panelName": "Layers",
+      "sourcePath": "Illustrator Git Scripts/Layers Builder/new-layer",
+      "importKind": "script",
+      "displayLabel": "+ Layer",
+      "sourceKind": "script",
+      "required": false,
+      "dependencies": [],
+      "installEffects": [
+        "Installs the + Layer Illustrator Button into the selected panel."
+      ],
+      "installOnAdd": true,
+      "legacyMatchLabel": "+ layer",
+      "legacyMatchKind": "script"
+    },
+    {
+      "id": "illustrator.layers-builder.dup-layer",
+      "version": "1.0.0",
+      "panelName": "Layers",
+      "sourcePath": "Illustrator Git Scripts/Layers Builder/dup-layer",
+      "importKind": "script",
+      "displayLabel": "Dup Layer",
+      "sourceKind": "script",
+      "required": false,
+      "dependencies": [],
+      "installEffects": [
+        "Installs the Dup Layer Illustrator Button into the selected panel."
+      ],
+      "installOnAdd": true,
+      "legacyMatchLabel": "dup layer",
+      "legacyMatchKind": "script"
+    },
+    {
+      "id": "illustrator.layers-builder.refresh-tree",
+      "version": "1.0.0",
+      "panelName": "Layers",
+      "sourcePath": "Illustrator Git Scripts/Layers Builder/refresh-tree",
+      "importKind": "script",
+      "displayLabel": "Refresh",
+      "sourceKind": "script",
+      "required": false,
+      "dependencies": [],
+      "installEffects": [
+        "Installs the Refresh Illustrator Button into the selected panel."
+      ],
+      "installOnAdd": true,
+      "legacyMatchLabel": "refresh",
+      "legacyMatchKind": "script"
+    },
+    {
       "id": "illustrator.ill-align",
       "version": "1.0.1",
       "panelName": "Toolsets",
@@ -194,23 +245,6 @@
       "legacyMatchKind": "script"
     },
     {
-      "id": "illustrator.layers-builder.3d",
-      "version": "3.1.2",
-      "panelName": "Layers",
-      "sourcePath": "Illustrator Git Scripts/Layers Builder/3d",
-      "importKind": "script",
-      "displayLabel": "3D",
-      "sourceKind": "script",
-      "required": false,
-      "dependencies": [],
-      "installEffects": [
-        "Installs the 3D Illustrator Button into the selected panel."
-      ],
-      "installOnAdd": true,
-      "legacyMatchLabel": "3D",
-      "legacyMatchKind": "script"
-    },
-    {
       "id": "illustrator.layers-builder.add-to-live",
       "version": "3.1.2",
       "panelName": "Layers",
@@ -296,34 +330,17 @@
       "legacyMatchKind": "script"
     },
     {
-      "id": "illustrator.layers-builder.copy-live",
-      "version": "3.1.2",
-      "panelName": "Layers",
-      "sourcePath": "Illustrator Git Scripts/Layers Builder/copy-live",
-      "importKind": "script",
-      "displayLabel": "Copy Live",
-      "sourceKind": "script",
-      "required": false,
-      "dependencies": [],
-      "installEffects": [
-        "Installs the Copy Live Illustrator Button into the selected panel."
-      ],
-      "installOnAdd": true,
-      "legacyMatchLabel": "copy live",
-      "legacyMatchKind": "script"
-    },
-    {
       "id": "illustrator.layers-builder.delete-sublayer",
-      "version": "3.1.1",
+      "version": "3.1.2",
       "panelName": "Layers",
       "sourcePath": "Illustrator Git Scripts/Layers Builder/delete-sublayer",
       "importKind": "script",
-      "displayLabel": "Delete Sublayer",
+      "displayLabel": "Delete Layer",
       "sourceKind": "script",
       "required": false,
       "dependencies": [],
       "installEffects": [
-        "Installs the Delete Sublayer Illustrator Button into the selected panel."
+        "Installs the Delete Layer Illustrator Button into the selected panel."
       ],
       "installOnAdd": true,
       "legacyMatchLabel": "delete sublayer",
@@ -399,11 +416,11 @@
     },
     {
       "id": "illustrator.layers-builder.new-sub",
-      "version": "3.1.2",
+      "version": "3.1.3",
       "panelName": "Layers",
       "sourcePath": "Illustrator Git Scripts/Layers Builder/new-sub",
       "importKind": "script",
-      "displayLabel": "New Sub",
+      "displayLabel": "+ Child",
       "sourceKind": "script",
       "required": false,
       "dependencies": [],

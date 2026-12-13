@@ -14,9 +14,9 @@
   "children": [
     { "slot": "center_world", "label": "Art", "tooltip": "Use the active artboard center.", "payload": { "center_mode": "ARTBOARD" } },
     { "slot": "center_cursor", "label": "Anchor", "tooltip": "Use the stored FlowCell anchor.", "payload": { "center_mode": "ANCHOR" } },
-    { "slot": "preset_30", "label": "30 deg", "tooltip": "Apply an instant 30 degree rotation.", "payload": { "command": "apply", "angle_deg": 30 } },
-    { "slot": "preset_45", "label": "45 deg", "tooltip": "Apply an instant 45 degree rotation.", "payload": { "command": "apply", "angle_deg": 45 } },
-    { "slot": "preset_90", "label": "90 deg", "tooltip": "Apply an instant 90 degree rotation.", "payload": { "command": "apply", "angle_deg": 90 } },
+    { "slot": "preset_30", "label": "30", "tooltip": "Apply an instant 30 degree rotation.", "payload": { "command": "apply", "angle_deg": 30 } },
+    { "slot": "preset_45", "label": "45", "tooltip": "Apply an instant 45 degree rotation.", "payload": { "command": "apply", "angle_deg": 45 } },
+    { "slot": "preset_90", "label": "90", "tooltip": "Apply an instant 90 degree rotation.", "payload": { "command": "apply", "angle_deg": 90 } },
     { "slot": "mode_transform", "label": "Transform", "tooltip": "Rotate the selection.", "payload": { "operation_mode": "TRANSFORM" } },
     { "slot": "mode_distribute", "label": "Distribute", "tooltip": "Create rotated copies.", "payload": { "operation_mode": "DISTRIBUTE" } },
     { "slot": "apply_negative", "label": "Negative", "tooltip": "Apply in the negative direction.", "payload": { "command": "apply", "direction": "negative" } },
@@ -206,7 +206,7 @@
         "execute": false
       },
       "preset_30": {
-        "fieldPatch": {
+        "activationPatch": {
           "operation_mode": "TRANSFORM",
           "value": 30
         },
@@ -227,7 +227,7 @@
         }
       },
       "preset_45": {
-        "fieldPatch": {
+        "activationPatch": {
           "operation_mode": "TRANSFORM",
           "value": 45
         },
@@ -248,7 +248,7 @@
         }
       },
       "preset_90": {
-        "fieldPatch": {
+        "activationPatch": {
           "operation_mode": "TRANSFORM",
           "value": 90
         },

@@ -5,7 +5,7 @@
 
 #include "flowcell-layer-tree-selection.jsxinc"
 
-var FLOWCELL_LB_TARGETS = FlowCellLayersBuilderSelection.resolveTargets(false);
+var FLOWCELL_LB_TARGETS = FlowCellLayersBuilderSelection.resolveTargets(false, true);
 
 try {
 // Description: Move selected owning layers to Trash.
@@ -62,12 +62,6 @@ try {
             var cleanupStartLayer;
 
             if (target.kind === "layer") {
-                if (!layerHasContent(target.layer)) {
-                    skipped.push(targetName + " (no content)");
-                    logLine("Skipped empty layer target: " + getLayerPath(target.layer));
-                    continue;
-                }
-
                 trashName = getNextNumberedName(trashContainer, "T");
 
                 var layerState = captureBranchState(target.layer);
@@ -223,6 +217,14 @@ try {
         for (i = 0; i < layers.length; i += 1) {
             if (isEligibleTargetLayer(layers[i])) {
                 addUniqueTarget(result, makeTrashLayerTarget(layers[i]));
+            }
+        }
+
+        if (layers.length === 0) {
+            var selected = normalizeSelection(documentRef.selection);
+            for (i = 0; i < selected.length; i += 1) {
+                var owner = getItemOwningLayer(selected[i]);
+                if (isEligibleTargetLayer(owner)) addUniqueTarget(result, makeTrashLayerTarget(owner));
             }
         }
 

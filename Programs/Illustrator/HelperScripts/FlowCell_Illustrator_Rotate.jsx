@@ -111,6 +111,9 @@
     }
 
     function readCommand() {
+        if (typeof FLOWCELL_ARGS !== "undefined" && FLOWCELL_ARGS && FLOWCELL_ARGS.command) {
+            return FLOWCELL_ARGS;
+        }
         var commandFile = getLocalPath(TOOLSET_COMMAND_FILE);
         var raw = readTextFile(commandFile);
         if (!raw) {

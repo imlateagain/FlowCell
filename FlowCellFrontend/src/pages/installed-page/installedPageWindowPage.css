@@ -6,6 +6,21 @@
   color: #f4f6fb;
 }
 
+.installed-page-resize-shell { position: fixed; inset: 0; background: #101218; }
+.installed-page-host--resizable { position: absolute; inset: 6px; width: auto; height: auto; }
+.installed-page-resize-handle { position: absolute; z-index: 2; }
+.installed-page-resize-handle--North, .installed-page-resize-handle--South { left: 8px; right: 8px; height: 6px; cursor: ns-resize; }
+.installed-page-resize-handle--North { top: 0; }
+.installed-page-resize-handle--South { bottom: 0; }
+.installed-page-resize-handle--East, .installed-page-resize-handle--West { top: 8px; bottom: 8px; width: 6px; cursor: ew-resize; }
+.installed-page-resize-handle--East { right: 0; }
+.installed-page-resize-handle--West { left: 0; }
+.installed-page-resize-handle--NorthEast, .installed-page-resize-handle--NorthWest, .installed-page-resize-handle--SouthEast, .installed-page-resize-handle--SouthWest { width: 10px; height: 10px; }
+.installed-page-resize-handle--NorthEast { right: 0; top: 0; cursor: nesw-resize; }
+.installed-page-resize-handle--NorthWest { left: 0; top: 0; cursor: nwse-resize; }
+.installed-page-resize-handle--SouthEast { right: 0; bottom: 0; cursor: nwse-resize; }
+.installed-page-resize-handle--SouthWest { left: 0; bottom: 0; cursor: nesw-resize; }
+
 .installed-page-host--loading,
 .installed-page-host--error {
   box-sizing: border-box;

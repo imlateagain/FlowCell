@@ -7,12 +7,13 @@ import vm from "node:vm";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
 const scripts = [
-  ["Layers", path.join(root, "Layers/restore.jsx")],
-  ["Layers Builder", path.join(root, "Layers Builder/restore/restore.jsx")]
+  ["Layers", path.join(root, "Layers/restore.jsx")]
 ];
+const swapScript = path.join(root, "Layers Builder/restore/restore.jsx");
+const deleteScript = path.join(root, "Layers Builder/delete-sublayer/delete sublayer.jsx");
 
-function fixture({ failDuplicate = false, failTrashMoveAfter = null } = {}) {
-  const faults = { failDuplicate, failTrashMoveAfter, trashMoves: 0 };
+function fixture({ failDuplicate = false, failTrashMoveAfter = null, failSnapshotMove = false } = {}) {
+  const faults = { failDuplicate, failTrashMoveAfter, trashMoves: 0, failSnapshotMove };
   function maybeFailTrashMove(target) {
     let current = target;
     while (current && current.name !== "Trash") current = current.parent;
@@ -42,6 +43,10 @@ function fixture({ failDuplicate = false, failTrashMoveAfter = null } = {}) {
       typename: "Layer", name, parent, visible: true, locked: false, directItems: [],
       remove() { detach(this); this.parent = null; },
       move(target, placement) {
+        if (faults.failSnapshotMove && target.parent && target.parent.name === "Snapshots") {
+          faults.failSnapshotMove = false;
+          throw new Error("injected snapshot move failure");
+        }
         maybeFailTrashMove(target);
         detach(this);
         if (placement === "before") {
@@ -94,24 +99,71 @@ function fixture({ failDuplicate = false, failTrashMoveAfter = null } = {}) {
   addItem(current, "current artwork");
   const container = addLayer(snapshots, "Widget");
   const version = addLayer(container, "S1 saved");
+  let highlighted = version;
   doc.activeLayer = current;
-  function run(scriptPath) {
+  function run(scriptPath, options = {}) {
     const source = readFileSync(scriptPath, "utf8").replace(/^#(?:target|include)[^\r\n]*\r?\n/gm, "");
-    doc.selection = [version];
+    doc.selection = options.selection ?? [version];
     const File = function () {};
     File.prototype.open = () => true;
     File.prototype.writeln = File.prototype.close = File.prototype.remove = () => {};
     const context = {
       app: { documents: [doc], activeDocument: doc, redraw() {} },
-      FlowCellLayersBuilderSelection: { resolveTargets: () => ({ layers: [version], restore: [] }), restore() {} },
+      FlowCellLayersBuilderSelection: { resolveTargets: () => ({ layers: options.highlighted ?? [highlighted], restore: [] }), restore() {} },
       Folder: { temp: { fsName: "temp" } }, File,
       ElementPlacement: { PLACEBEFORE: "before", PLACEATEND: "end", PLACEATBEGINNING: "beginning" },
       $: { writeln() {} }
     };
     vm.runInNewContext(source, context, { timeout: 2000 });
   }
-  return { live, snapshots, trash, current, version, addLayer, addItem, run, faults };
+  return { live, snapshots, trash, current, version, addLayer, addItem, run, faults, select(layer) { highlighted = layer; } };
 }
+
+test("Layers Restore swaps a snapshot with its Live layer and can swap back", () => {
+  const f = fixture();
+  f.addItem(f.version, "snapshot artwork");
+  f.run(swapScript);
+  assert.equal(f.version.parent, f.live);
+  assert.equal(f.current.parent.parent, f.snapshots);
+  assert.deepEqual(f.version.pageItems.map(item => item.name), ["snapshot artwork"]);
+  assert.deepEqual(f.current.pageItems.map(item => item.name), ["current artwork"]);
+  assert.equal(f.current.name, "S1 saved");
+  assert.equal(f.trash.pageItems.length, 0);
+  f.select(f.current);
+  f.run(swapScript);
+  assert.equal(f.current.parent, f.live);
+  assert.equal(f.version.parent.parent, f.snapshots);
+  assert.equal(f.version.name, "S1 saved");
+});
+
+test("Layers Restore rolls back both layers when moving Live into the snapshot fails", () => {
+  const f = fixture({ failSnapshotMove: true });
+  f.addItem(f.version, "snapshot artwork");
+  f.run(swapScript);
+  assert.equal(f.current.parent, f.live);
+  assert.equal(f.current.name, "Widget");
+  assert.equal(f.version.parent.parent, f.snapshots);
+  assert.equal(f.version.name, "S1 saved");
+  assert.deepEqual(f.current.pageItems.map(item => item.name), ["current artwork"]);
+  assert.deepEqual(f.version.pageItems.map(item => item.name), ["snapshot artwork"]);
+});
+
+test("Delete Layer moves the selected object's owning layer into hidden Trash", () => {
+  const f = fixture();
+  f.run(deleteScript, { highlighted: [], selection: [f.current.directItems[0]] });
+  assert.equal(f.current.parent.parent, f.trash);
+  assert.deepEqual(f.current.pageItems.map(item => item.name), ["current artwork"]);
+  assert.equal(f.trash.visible, false);
+});
+
+test("Delete Layer prioritizes the highlighted tree layer over a different selected object", () => {
+  const f = fixture();
+  f.addItem(f.version, "snapshot artwork");
+  f.run(deleteScript, { highlighted: [f.version], selection: [f.current.directItems[0]] });
+  assert.equal(f.current.parent, f.live);
+  assert.equal(f.version.parent.parent, f.trash);
+  assert.deepEqual(f.version.pageItems.map(item => item.name), ["snapshot artwork"]);
+});
 
 for (const [label, script] of scripts) {
   test(`${label}: restores all children and direct artwork from an unwrapped saved version`, () => {

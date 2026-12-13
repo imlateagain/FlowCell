@@ -36,6 +36,7 @@ $script:LogPath = if ([string]::IsNullOrWhiteSpace($LogPath)) {
   [System.IO.Path]::GetFullPath($LogPath)
 }
 $script:IllustratorApp = $null
+$script:IllustratorVersionPath = Join-Path (Split-Path -Parent $script:PidPath) 'illustrator-version.txt'
 $script:BridgeProtocolVersion = 2
 
 function Write-BridgeLog {
@@ -184,22 +185,34 @@ function Get-IllustratorApplication {
     }
   }
 
-  try {
-    # Connecting must never create an Illustrator process, including startup
-    # prewarm and reconnection after a stale COM reference.
-    $script:IllustratorApp = [Runtime.InteropServices.Marshal]::GetActiveObject('Illustrator.Application')
-    if ([string]::IsNullOrWhiteSpace([string]$script:IllustratorApp.Version)) {
-      throw 'Illustrator did not report its version.'
-    }
-  } catch {
-    $script:IllustratorApp = $null
-    throw [System.InvalidOperationException]::new(
-      'Open Illustrator to use this action. FlowCell could not connect to an existing Illustrator session.',
-      $_.Exception
-    )
+  # GetActiveObject attaches only; it never launches Illustrator. Prefer an
+  # explicitly selected version, then try the default and registered versions.
+  $candidates = [System.Collections.Generic.List[string]]::new()
+  if (Test-Path -LiteralPath $script:IllustratorVersionPath) {
+    $saved = (Get-Content -LiteralPath $script:IllustratorVersionPath -Raw).Trim()
+    if ($saved -match '^Illustrator\.Application\.\d+$') { $candidates.Add($saved) }
   }
-
-  return $script:IllustratorApp
+  $candidates.Add('Illustrator.Application')
+  for ($pass = 0; $pass -lt 2; $pass++) {
+    if ($pass -eq 1) {
+      $previous = @($candidates.ToArray())
+      $candidates.Clear()
+      foreach ($key in @(Get-ChildItem 'Registry::HKEY_CLASSES_ROOT' | Where-Object { $_.PSChildName -match '^Illustrator\.Application\.\d+$' } | Sort-Object PSChildName -Descending)) {
+        if ($previous -notcontains $key.PSChildName) { $candidates.Add($key.PSChildName) }
+      }
+    }
+    foreach ($progId in $candidates) {
+      try {
+        $app = [Runtime.InteropServices.Marshal]::GetActiveObject($progId)
+        if (-not [string]::IsNullOrWhiteSpace([string]$app.Version)) {
+          $script:IllustratorApp = $app
+          Write-BridgeLog "Connected to Illustrator $($app.Version) using $progId."
+          return $script:IllustratorApp
+        }
+      } catch { }
+    }
+  }
+  throw 'FlowCell could not connect to Illustrator. Open Illustrator, or look for another registered version.'
 }
 
 function Test-IsStaleIllustratorComError {
@@ -319,6 +332,35 @@ function Handle-Request {
   $requestId = if ($Request.PSObject.Properties.Name -contains 'requestId') { [string]$Request.requestId } else { [guid]::NewGuid().ToString('n') }
 
   switch ($command) {
+    'versions' {
+      $versions = @(Get-ChildItem 'Registry::HKEY_CLASSES_ROOT' | Where-Object { $_.PSChildName -match '^Illustrator\.Application\.\d+$' } | ForEach-Object {
+        $id = $_.PSChildName
+        $running = $false
+        $version = $id.Substring('Illustrator.Application.'.Length)
+        try {
+          $active = [Runtime.InteropServices.Marshal]::GetActiveObject($id)
+          $version = [string]$active.Version
+          $running = $true
+        } catch {}
+        $key = Get-Item -LiteralPath "Registry::HKEY_CLASSES_ROOT\$id\CLSID" -ErrorAction SilentlyContinue
+        $clsid = if ($key) { $key.GetValue('') } else { '' }
+        $serverKey = if ($clsid) { Get-Item -LiteralPath "Registry::HKEY_CLASSES_ROOT\CLSID\$clsid\LocalServer32" -ErrorAction SilentlyContinue } else { $null }
+        $server = if ($serverKey) { $serverKey.GetValue('') } else { '' }
+        [pscustomobject]@{ id = $id; version = $version; running = $running; path = [string]$server }
+      })
+      return [pscustomobject]@{ ok = $true; requestId = $requestId; versions = $versions }
+    }
+    'select-version' {
+      $id = [string]$Request.progId
+      if ($id -notmatch '^Illustrator\.Application\.\d+$') { throw 'Invalid Illustrator version.' }
+      try {
+        $app = [Runtime.InteropServices.Marshal]::GetActiveObject($id)
+        if ([string]::IsNullOrWhiteSpace([string]$app.Version)) { throw 'Illustrator did not report its version.' }
+      } catch { throw "Could not connect to $id. Open that Illustrator version and try again." }
+      Set-Content -LiteralPath $script:IllustratorVersionPath -Value $id -Encoding ASCII
+      $script:IllustratorApp = $app
+      return [pscustomobject]@{ ok = $true; requestId = $requestId; version = [string]$app.Version }
+    }
     'ping' {
       return [pscustomobject]@{
         ok = $true

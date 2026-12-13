@@ -234,8 +234,8 @@ test("frozen appearance accepts fractional resolved effects but rejects malforme
   assert.deepEqual(document, before);
   delete document.themeOverrides.first;
   const frozen = applyProgramPopoutThemeLocks(document, "Blender", targets, [{ placementId: "live:first", enabled: false }]);
-  assert.deepEqual(frozen.document.programPopoutThemeLocks.first.colors, {});
-  assert.equal(frozen.document.programPopoutThemeLocks.first.hoverEnabled, null, "unthemed skins retain inherited behavior");
+  assert.deepEqual(frozen.document.programPopoutThemeLocks.first.colors, { surface: "#E6E6E6", text: "#191919" });
+  assert.equal(frozen.document.programPopoutThemeLocks.first.hoverEnabled, true, "the shipped Default Gray hover is retained");
 });
 
 test("individual color edits reject duplicate, stale, malformed and other-program targets atomically", () => {

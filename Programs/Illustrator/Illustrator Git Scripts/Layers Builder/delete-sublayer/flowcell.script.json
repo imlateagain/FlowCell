@@ -1,8 +1,8 @@
 {
   "schemaVersion": 1,
   "id": "illustrator.layers-builder.delete-sublayer",
-  "label": "delete sublayer",
-  "tooltip": "Delete highlighted real sublayers while protecting system roots and Archive/Trash contents.",
+  "label": "Delete Layer",
+  "tooltip": "Move highlighted layers, or selected objects' owning layers, to the hidden Trash layer.",
   "program": "Illustrator",
   "source": "delete sublayer.jsx"
 }

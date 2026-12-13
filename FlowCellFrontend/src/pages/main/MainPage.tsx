@@ -10,6 +10,7 @@ import {
   type PointerEvent as ReactPointerEvent
 } from "react";
 import { listen } from "@tauri-apps/api/event";
+import { invoke } from "@tauri-apps/api/core";
 import {
   availableMonitors,
   getCurrentWindow,
@@ -911,6 +912,27 @@ export default function MainPage() {
   const [readyProgram, setReadyProgram] = useState<string | null>(null);
   const [programConnectionError, setProgramConnectionError] = useState<string | null>(null);
   const [programConnectionRetry, setProgramConnectionRetry] = useState(0);
+  const [illustratorVersions, setIllustratorVersions] = useState<Array<{ id: string; version: string; running: boolean; path: string }> | null>(null);
+  const [illustratorVersionMessage, setIllustratorVersionMessage] = useState<string | null>(null);
+  const [illustratorPickerOpen, setIllustratorPickerOpen] = useState(false);
+  const findIllustratorVersions = useCallback(async () => {
+    setIllustratorPickerOpen(true);
+    setIllustratorVersions(null);
+    setIllustratorVersionMessage("Looking for Illustrator versions…");
+    try {
+      const result = await invoke<{ versions: Array<{ id: string; version: string; running: boolean; path: string }> }>("illustrator_versions", { progId: null });
+      setIllustratorVersions(result.versions);
+      setIllustratorVersionMessage(result.versions.length ? "Choose a running Illustrator version to connect." : "No registered Illustrator versions were found.");
+    } catch (error) { setIllustratorVersionMessage(formatErrorMessage(error)); }
+  }, []);
+  const chooseIllustratorVersion = useCallback(async (progId: string) => {
+    setIllustratorVersionMessage("Connecting…");
+    try {
+      await invoke("illustrator_versions", { progId });
+      setIllustratorPickerOpen(false);
+      setProgramConnectionRetry((value) => value + 1);
+    } catch (error) { setIllustratorVersionMessage(formatErrorMessage(error)); }
+  }, []);
   const [windowsSetupPending, setWindowsSetupPending] = useState(true);
   const [loadedNavigationScope, setLoadedNavigationScope] = useState<string | null>(null);
   const [mainRevealed, setMainRevealed] = useState(false);
@@ -3965,11 +3987,18 @@ export default function MainPage() {
           </section>
         ) : null}
         {selectedProgramName && !areFolderNamesEqual(readyProgram, selectedProgramName) ? (
-          <section className="main-page__bootstrap-error" role={programConnectionError ? "alert" : "status"} style={{ left: 18, top: 18, right: "auto", bottom: "auto" }}>
+          <section className="main-page__bootstrap-error" role={programConnectionError ? "alert" : "status"} onContextMenu={(event) => { if (selectedProgramName?.toLowerCase() === "illustrator") { event.preventDefault(); void findIllustratorVersions(); } }} style={{ left: 18, top: 18, right: "auto", bottom: "auto" }}>
             <strong>{programConnectionError ? `${selectedProgramName} connection failed` : `Connecting ${selectedProgramName}…`}</strong>
-            {programConnectionError ? <><p>{programConnectionError}</p><button type="button" onClick={() => setProgramConnectionRetry((value) => value + 1)}>Retry connection</button></> : null}
+            {programConnectionError ? <><p>{programConnectionError}</p>{selectedProgramName.toLowerCase() === "illustrator" ? <button type="button" onClick={() => void findIllustratorVersions()}>Find another Illustrator version</button> : null}<button type="button" onClick={() => setProgramConnectionRetry((value) => value + 1)}>Retry connection</button></> : null}
           </section>
         ) : null}
+        {illustratorPickerOpen ? <section className="main-page__bootstrap-error" role="dialog" aria-label="Choose Illustrator version" style={{ left: 18, top: 18, right: "auto", bottom: "auto", zIndex: 65 }}>
+          <strong>Connect to Illustrator</strong>
+          <button type="button" className="main-page__bootstrap-error-close" aria-label="Close" onClick={() => setIllustratorPickerOpen(false)}>×</button>
+          <p>{illustratorVersionMessage}</p>
+          {illustratorVersions?.map((version) => <button type="button" key={version.id} disabled={!version.running} title={version.path} onClick={() => void chooseIllustratorVersion(version.id)}>{version.path.match(/Adobe Illustrator \d{4}/i)?.[0] ?? "Illustrator"} ({version.version}) {version.running ? "— Connect" : "— Not running"}</button>)}
+          <button type="button" onClick={() => void findIllustratorVersions()}>Refresh versions</button>
+        </section> : null}
         <div className="main-page__page" inert={!mainRevealed} style={mainRevealed ? undefined : { opacity: 0 }}>
           <div
             className="main-page__background"
@@ -4161,6 +4190,12 @@ export default function MainPage() {
                 ) : null}
                 {isProgramFolderContextMenu ? (
                   <>
+                    {contextMenuButton.folderName?.toLowerCase() === "illustrator" ? <CanonicalActionButton
+                      id={`button-context-illustrator-version:${contextMenuButton.id}`}
+                      label="Choose Illustrator version"
+                      className="button-context-menu__item"
+                      onActivate={() => { closeContextMenu(); void findIllustratorVersions(); }}
+                    /> : null}
                     {/* Keyed to the real Program folder, so renaming the Program Button keeps this item. */}
                     {contextMenuButton.folderName?.toLowerCase() === "blender" ? <CanonicalActionButton
                       id={`button-context-update-blender:${contextMenuButton.id}`}

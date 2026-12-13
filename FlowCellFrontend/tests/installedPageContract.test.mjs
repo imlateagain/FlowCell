@@ -780,7 +780,8 @@ test("all Tauri-owned Illustrator actions share the native persistent bridge", (
   assert.match(bridge, /FlowCell\.Illustrator\.Bridge\.v2/);
   assert.match(bridge, /BridgeProtocolVersion = 2/);
   assert.match(bridge, /protocolVersion/);
-  assert.match(bridge, /GetActiveObject\('Illustrator.Application'\)/);
+  assert.match(bridge, /GetActiveObject\(\$progId\)/);
+  assert.match(bridge, /Get-ChildItem 'Registry::HKEY_CLASSES_ROOT'/);
   assert.doesNotMatch(bridge, /New-Object -ComObject Illustrator.Application/);
   assert.match(bridge, /Another Illustrator bridge process already owns pipe/);
   assert.match(bridge, /Global\\FlowCell\.Illustrator\.Bridge\.Process/);
