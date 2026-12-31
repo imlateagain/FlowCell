@@ -2207,3 +2207,9 @@ Update Rules For This File
 
 2026-12-31 FlowCell 0.1.30 preparation
 - Updated application version 0.1.29 -> 0.1.30 for the current development release.
+
+2026-12-31 FlowCell 0.1.30 install and release status
+- Built development FlowCell 0.1.30 and an NSIS installer from commit 0e510ff9. Installed FlowCell 0.1.29 -> 0.1.30; the installed app started and responded, and startup preflight completed. Startup refreshed 6 Button descriptions from installed scripts. Development and installed Button-state snapshots and the pre-release working-tree patch are in local/backups/release-v0.1.30-20261231-005850.
+- Published https://github.com/imlateagain/FlowCell/releases/tag/v0.1.30 with the Windows installer, catalog-only Blender and Illustrator ZIPs, and SHA256SUMS.txt, matching the preceding release format. The ZIPs were downloaded and all 3 SHA-256 checks passed. Blender includes 6 themes and 9 assets. The prebuilt Windows installer smoke workflow passed install, launch, upgrade and uninstall; the tag-triggered full build failed because its hosted runner lacks FLOWCELL_PROGRAM_LOCAL_ROOT.
+- Reconciled 17 installed Blender, Illustrator and Windows catalog files, retaining installed-only manifest entries; source synchronization updated Blender Orca 1.0.1 -> 1.0.2 and Illustrator Layer Tree 3.0.17 -> 3.0.19. Updated the existing Blender Align and Illustrator Dup Layer owned scripts after comparing their contents, preserving owner metadata. Krita catalog conflicts were left unchanged. The installed executable SHA-256 matches the final installer payload. Installed Blender and Illustrator host interaction was not tested.
+- Validation: 61 of 61 Illustrator package tests passed; 4 changed Blender Python scripts parsed; the release verifier checked 3 ZIPs. Blender and Illustrator saved-profile preflight still reported 3 and 7 owner mismatches; catalog-only ZIPs do not include a captured saved appearance.
