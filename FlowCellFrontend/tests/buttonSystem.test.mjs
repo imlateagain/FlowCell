@@ -6646,6 +6646,27 @@ test("selection alignment leaves the layout untouched when an unselected Button 
   assert.deepEqual(input, original);
 });
 
+test("reorder inserts into a full row and allows the surface to grow in either direction", () => {
+  const input = [
+    { id: "a", rect: { x: 0, y: 0, width: 50, height: 20 } },
+    { id: "b", rect: { x: 50, y: 0, width: 50, height: 20 } },
+    { id: "c", rect: { x: 0, y: 20, width: 50, height: 20 } },
+    { id: "d", rect: { x: 50, y: 20, width: 50, height: 20 } }
+  ];
+  const result = buildButtonReorderRowCandidates({ placements: input, movingPlacementId: "d",
+    movingRect: { x: 50, y: 0, width: 50, height: 20 }, surface: { width: 100, height: 40 }, gap: 0 });
+  const insertion = result.candidates.find((candidate) => candidate.key === "existing-row:0:1");
+  assert.ok(insertion);
+  assert.deepEqual(insertion.orderedPlacementIds, ["a", "d", "b", "c"]);
+  assert.deepEqual(insertion.placements.map(({ id, rect }) => [id, rect.x, rect.y]),
+    [["a", 0, 0], ["d", 50, 0], ["b", 100, 0], ["c", 0, 20]]);
+  assert.equal(chooseButtonReorderRowCandidate(result.candidates, null, 12).key, insertion.key);
+  const bottom = result.candidates.find((candidate) => candidate.key === "new-row:2:0");
+  assert.ok(bottom);
+  assert.equal(bottom.slot.y + bottom.slot.height, 60);
+  assert.deepEqual(input.map(({ rect }) => [rect.x, rect.y]), [[0, 0], [50, 0], [0, 20], [50, 20]]);
+});
+
 test("row-aware reorder exposes every row slot and an explicit new-row target", () => {
   const input = [
     { id: "a", rect: { x: 0, y: 0, width: 30, height: 10 } },

@@ -330,6 +330,12 @@ export function ButtonWorkspace({
         }
       : document;
     if (!overrides) return baseDocument;
+    let previewSurfaces = baseDocument.surfaces;
+    if (reorderPreview && surface) {
+      const width = Math.max(surface.width, ...reorderPreview.placements.map((item) => item.rect.x + item.rect.width));
+      const height = Math.max(surface.height, ...reorderPreview.placements.map((item) => item.rect.y + item.rect.height));
+      previewSurfaces = { ...baseDocument.surfaces, [surface.id]: { ...baseDocument.surfaces[surface.id], width, height } };
+    }
     // Shallow override only previewed placements: a deep clone would give every
     // skin/button a new identity on each pointer move and remount every skin.
     const placements = { ...baseDocument.placements };
@@ -339,6 +345,7 @@ export function ButtonWorkspace({
     });
     return {
       ...baseDocument,
+      surfaces: previewSurfaces,
       placements
     };
   }, [
@@ -586,14 +593,8 @@ export function ButtonWorkspace({
       height: placement.height
     };
     const movingRect = {
-      x: Math.min(
-        Math.max(0, pointerRect.x),
-        Math.max(0, surface.width - placement.width)
-      ),
-      y: Math.min(
-        Math.max(0, pointerRect.y),
-        Math.max(0, surface.height - placement.height)
-      ),
+      x: Math.max(0, pointerRect.x),
+      y: Math.max(0, pointerRect.y),
       width: placement.width,
       height: placement.height
     };
@@ -938,6 +939,7 @@ export function ButtonWorkspace({
     {mode === "edit" ? <div className="button-workspace-empty-controls">{reorderControl}</div> : null}
     Select a panel or add its first Button.
   </div>;
+  const previewSurface = renderedDocument.surfaces[surfaceId];
   const overlayPlacement = selectedPlacement && renderedDocument.placements[selectedPlacement.id];
   const overlayNaturalMeasurement = overlayPlacement
     ? naturalMeasurements[overlayPlacement.id]
@@ -972,19 +974,20 @@ export function ButtonWorkspace({
   // A Fan owner may sit outside its surface in any direction. Pad the working
   // area by however far the content escapes so it stays visible and reachable.
   const outsideOverflow = visiblePlacementIds.reduce((widest, placementId) => {
+    if (placementId === reorderPreview?.movingPlacementId) return widest;
     const placement = renderedDocument.placements[placementId];
     if (!placement) return widest;
     return Math.max(
       widest,
       -placement.x,
       -placement.y,
-      placement.x + placement.width - surface.width,
-      placement.y + placement.height - surface.height
+      placement.x + placement.width - previewSurface.width,
+      placement.y + placement.height - previewSurface.height
     );
   }, 0);
   const closeFrame = resolveButtonWindowEnvelope({
     mode: "hitbox",
-    surfaceBounds: { x: 0, y: 0, width: surface.width, height: surface.height },
+    surfaceBounds: { x: 0, y: 0, width: previewSurface.width, height: previewSurface.height },
     placements: visiblePlacementIds.map((placementId) => renderedDocument.placements[placementId]).filter(Boolean),
     idleMeasurements,
     visualOverflowAllowance: 0,
@@ -1011,7 +1014,7 @@ export function ButtonWorkspace({
     windowFitPreviewMode ? Math.max(40, surface.visualOverflowAllowance + 16) : 0,
     Math.ceil(outsideOverflow) + 16,
     showReorderControl ? Math.max(60 - reorderControlAnchor.y, 16 - reorderControlAnchor.x) : 0,
-    (unit || fanSetup) ? Math.max(80, -closeX + 16, -closeY + 16, closeX + 72 - surface.width, closeY + 72 - surface.height) : 0
+    (unit || fanSetup) ? Math.max(80, -closeX + 16, -closeY + 16, closeX + 72 - previewSurface.width, closeY + 72 - previewSurface.height) : 0
   );
 
   return (
@@ -1023,7 +1026,7 @@ export function ButtonWorkspace({
           <div
           ref={canvasRef}
           className={`button-workspace-canvas${mode === "edit" && reorderMode ? " is-reorder-mode" : ""}`}
-          style={{ width: surface.width, height: surface.height }}
+          style={{ width: previewSurface.width, height: previewSurface.height }}
           onPointerDownCapture={beginSelectedGroupDrag}
           onPointerDown={beginMarquee}
           onPointerMove={moveCanvasPointer}

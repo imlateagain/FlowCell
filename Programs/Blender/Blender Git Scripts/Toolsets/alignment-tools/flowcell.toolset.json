@@ -21,7 +21,7 @@
     {
       "slot": "x_center",
       "label": "◎",
-      "tooltip": "Center X bounds; Alt: align object origins to the active origin. Shift: world; Control: cursor.",
+      "tooltip": "Align bounding-box centers to the active object. Shift: align all selected objects to the world origin. Control: align all selected objects to the 3D cursor. Hold Alt to use object origins instead of bounding-box centers. With Group on, alignment uses the combined bounding box.",
       "payload": {
         "command": "x_center",
         "action": "x_center"
@@ -66,7 +66,7 @@
     {
       "slot": "y_center",
       "label": "◎",
-      "tooltip": "Center Y bounds; Alt: align object origins to the active origin. Shift: world; Control: cursor.",
+      "tooltip": "Align bounding-box centers to the active object. Shift: align all selected objects to the world origin. Control: align all selected objects to the 3D cursor. Hold Alt to use object origins instead of bounding-box centers. With Group on, alignment uses the combined bounding box.",
       "payload": {
         "command": "y_center",
         "action": "y_center"
@@ -111,7 +111,7 @@
     {
       "slot": "z_center",
       "label": "◎",
-      "tooltip": "Center Z bounds; Alt: align object origins to the active origin. Shift: world; Control: cursor.",
+      "tooltip": "Align bounding-box centers to the active object. Shift: align all selected objects to the world origin. Control: align all selected objects to the 3D cursor. Hold Alt to use object origins instead of bounding-box centers. With Group on, alignment uses the combined bounding box.",
       "payload": {
         "command": "z_center",
         "action": "z_center"
@@ -147,7 +147,7 @@
     {
       "slot": "center_everything",
       "label": "All",
-      "tooltip": "Center the selection to the active object across all axes. Shift: world origin; Control: 3D cursor.",
+      "tooltip": "Align bounding-box centers to the active object. Shift: align all selected objects to the world origin. Control: align all selected objects to the 3D cursor. Hold Alt to use object origins instead of bounding-box centers. With Group on, alignment uses the combined bounding box.",
       "payload": {
         "command": "center_everything",
         "action": "center_everything"
@@ -156,7 +156,7 @@
     {
       "slot": "center_xy",
       "label": "X-Y",
-      "tooltip": "Center bounds; Alt: align object origins to the active origin. Shift: world; Control: cursor.",
+      "tooltip": "Align bounding-box centers to the active object. Shift: align all selected objects to the world origin. Control: align all selected objects to the 3D cursor. Hold Alt to use object origins instead of bounding-box centers. With Group on, alignment uses the combined bounding box.",
       "payload": {
         "command": "center_xy",
         "action": "center_xy"

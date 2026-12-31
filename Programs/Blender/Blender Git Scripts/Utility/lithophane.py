@@ -5,6 +5,7 @@ import bpy
 import math
 import os
 import re
+import numpy as np
 
 from array import array
 
@@ -427,6 +428,69 @@ def _collect_top_surface_vertex_indices(obj, minimum_thickness):
     return indices
 
 
+def _top_surface_indices(mesh, minimum_thickness):
+    coordinates = np.empty(len(mesh.vertices) * 3, dtype=np.float32)
+    mesh.vertices.foreach_get("co", coordinates)
+    z = coordinates.reshape(-1, 3)[:, 2]
+    top = float(z.max())
+    tolerance = max(1e-9, abs(top) * 1e-7, abs(minimum_thickness) * 1e-7)
+    return np.flatnonzero(np.abs(z - top) <= tolerance)
+
+
+def _visible_top_surface_indices(mesh, indices, alpha_data):
+    if alpha_data is None:
+        return indices
+    width, height, channels, pixels = alpha_data
+    alpha = np.asarray(pixels, dtype=np.float32).reshape(height, width, channels)[:, :, 3]
+    uv_layer = mesh.uv_layers.get("UVMap") or mesh.uv_layers.active
+    if uv_layer is None:
+        raise ValueError("Lithophane has no UV map for measuring the visible image.")
+    loop_count = len(mesh.loops)
+    loop_vertices = np.empty(loop_count, dtype=np.int32)
+    loop_uv = np.empty(loop_count * 2, dtype=np.float32)
+    mesh.loops.foreach_get("vertex_index", loop_vertices)
+    uv_layer.data.foreach_get("uv", loop_uv)
+    loop_uv = loop_uv.reshape(-1, 2)
+    x = np.clip(np.rint(loop_uv[:, 0] * (width - 1)).astype(np.int32), 0, width - 1)
+    y = np.clip(np.rint(loop_uv[:, 1] * (height - 1)).astype(np.int32), 0, height - 1)
+    # Exclude transparent texture-filter fringes, including immediate neighbors.
+    opacity_threshold = min(0.999, float(alpha.max()))
+    opaque = np.ones(loop_count, dtype=bool)
+    for dx, dy in ((0, 0), (-1, 0), (1, 0), (0, -1), (0, 1)):
+        opaque &= alpha[np.clip(y + dy, 0, height - 1), np.clip(x + dx, 0, width - 1)] >= opacity_threshold
+    visible_vertices = np.zeros(len(mesh.vertices), dtype=bool)
+    visible_vertices[loop_vertices[opaque]] = True
+    selected = np.asarray(indices, dtype=np.int64)
+    visible = selected[visible_vertices[selected]]
+    if len(visible) == 0:
+        visible_vertices[loop_vertices[alpha[y, x] >= ALPHA_CUTOFF]] = True
+        visible = selected[visible_vertices[selected]]
+    if len(visible) == 0:
+        raise ValueError("Lithophane has no visible image area to measure.")
+    return visible
+
+
+def _normalize_top_surface(mesh, indices, minimum_thickness, maximum_thickness, range_indices=None):
+    if len(indices) == 0:
+        raise ValueError("Lithophane has no measurable top surface.")
+    coordinates = np.empty(len(mesh.vertices) * 3, dtype=np.float32)
+    mesh.vertices.foreach_get("co", coordinates)
+    vertices = coordinates.reshape(-1, 3)
+    top = vertices[indices, 2]
+    measured = top if range_indices is None else vertices[range_indices, 2]
+    low, high = float(measured.min()), float(measured.max())
+    if high - low <= max(1e-12, abs(maximum_thickness) * 1e-7):
+        # A uniform image has no relief range to stretch.
+        return
+    bottom = float(vertices[:, 2].min())
+    vertices[indices, 2] = bottom + minimum_thickness + np.clip(
+        (top - low) * ((maximum_thickness - minimum_thickness) / (high - low)),
+        0.0, maximum_thickness - minimum_thickness,
+    )
+    mesh.vertices.foreach_set("co", coordinates)
+    mesh.update()
+
+
 def _make_alpha_cutout_lithophane(context, obj, image, alpha_data, minimum_thickness, maximum_thickness):
     _set_active_object(context, obj, select_only=True)
     _safe_mode_set("EDIT")
@@ -444,9 +508,11 @@ def _make_alpha_cutout_lithophane(context, obj, image, alpha_data, minimum_thick
 
     selected_vertex_indices = _collect_top_surface_vertex_indices(obj, minimum_thickness)
     _create_or_replace_vertex_group(obj, TOP_FACE_GROUP_NAME, selected_vertex_indices)
+    visible_indices = _visible_top_surface_indices(obj.data, selected_vertex_indices, alpha_data)
     displace_modifier = _add_displace_modifier(obj, image, minimum_thickness, maximum_thickness)
     if displace_modifier is not None:
         _apply_modifier(context, obj, displace_modifier)
+        _normalize_top_surface(obj.data, selected_vertex_indices, minimum_thickness, maximum_thickness, visible_indices)
     return removed_face_count
 
 
@@ -502,7 +568,9 @@ def perform_make_lithophane(context=None, data=None, image=None, target_xy=None)
         displace_modifier = _add_displace_modifier(obj, image, minimum_thickness, maximum_thickness)
         _apply_modifier(ctx, obj, subsurf_modifier)
         if displace_modifier is not None:
+            top_indices = _top_surface_indices(obj.data, minimum_thickness)
             _apply_modifier(ctx, obj, displace_modifier)
+            _normalize_top_surface(obj.data, top_indices, minimum_thickness, maximum_thickness)
     _fit_xy_dimensions(ctx, obj, target_x, target_y)
 
     return {

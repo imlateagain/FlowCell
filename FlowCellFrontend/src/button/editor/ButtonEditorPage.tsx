@@ -1349,16 +1349,13 @@ function ButtonEditorContent({
     let canonicalSaved = false;
     try {
       if (settingsPlacementKind === "pop-out") {
-        const surfaceId = await prepareMembershipSurface();
-        if (!surfaceId) return;
-        const latest = await loadButtonStateDocument();
-        const before = cloneButtonDocument(store.current());
-        mergeAddedButtonRecords(before, store.committed, latest);
-        const after = cloneButtonDocument(before);
+        const after = cloneButtonDocument(store.current());
+        const unit = Object.values(after.popoutUnits).find(unit => unit.surfaceId === selectedSurfaceId);
+        const surfaceId = unit?.kind === "tool-set" && !unit.templateUnitId
+          ? forkToolsetPopout(after, selectedSurfaceId).surfaceId : selectedSurfaceId;
         const ids = after.surfaces[surfaceId].placementIds.filter(id => buttonIds.includes(after.placements[id].buttonId));
         removePopoutButtons(after, surfaceId, ids);
-        const saved = await commitMembership(before, after, surfaceId, () => { canonicalSaved = true; });
-        await saveCustomMembershipFile(saved, surfaceId);
+        store.transact(() => after, { label: "Remove Buttons from Pop-out" });
         setSelectedSurfaceId(surfaceId);
       } else {
         let current = await loadButtonStateDocument();
@@ -1381,7 +1378,9 @@ function ButtonEditorContent({
       }
       setFocusedPlacementId(null);
       setSelectedPlacementIds(new Set());
-      setMessage(`${buttonIds.length} selected Buttons removed${settingsPlacementKind === "pop-out" ? " from this Pop-out only" : ""}.`);
+      setMessage(settingsPlacementKind === "pop-out"
+        ? `${buttonIds.length} Buttons removed from this Pop-out. Save Pop-out Settings to keep the change.`
+        : `${buttonIds.length} selected Buttons removed.`);
     } catch (error) { setMessage(`${canonicalSaved ? "Removal was saved, but a file or another window could not update: " : ""}${String(error)}`); }
     finally { setBusy(false); }
   };
@@ -1792,7 +1791,13 @@ function ButtonEditorContent({
         let surfaceId = selectedSurfaceId;
         if (selectedSurfaceUnit?.kind === "regular") {
           const memberId = selectedSurfaceUnit.memberPlacementIds[0];
-          const buttonId = next.placements[memberId]?.buttonId;
+          const buttonId = next.placements[memberId]?.buttonId ?? Object.values(next.buttons).find((button) => {
+            const identity = resolveButtonEditorIdentity(next, button.id);
+            return identity?.programName.toLowerCase() === programName.toLowerCase() &&
+              identity?.panelName.toLowerCase() === panelName.toLowerCase() &&
+              Object.values(next.placements).some((placement) => placement.buttonId === button.id &&
+                next.surfaces[placement.surfaceId]?.kind === "panel");
+          })?.id;
           if (!buttonId) throw new Error("The panel Pop-out has no script Buttons.");
           surfaceId = ensureDefaultPanelPopout(next, buttonId, { resetLayout: true, unitId: selectedSurfaceUnit.id }).surfaceId;
         } else {
@@ -1809,6 +1814,24 @@ function ButtonEditorContent({
         setActivePage("placement");
         setReorderMode(false);
         setMessage(`${settingsPlacementLabel} default loaded. Use Save ${settingsPlacementLabel} Settings to keep it.`);
+        return;
+      }
+      if (selectedSurfaceUnit?.kind === "tool-set" && selectedSurfaceUnit.templateUnitId) {
+        const next = cloneButtonDocument(store.current());
+        const template = next.popoutUnits[selectedSurfaceUnit.templateUnitId];
+        if (!template || template.kind !== "tool-set") throw new Error("The original Tool Set Pop-out is no longer available.");
+        const surfaceId = forkToolsetPopout(next, template.surfaceId).surfaceId;
+        store.transact(() => next, {
+          label: "Load Pop-out default",
+          settingsFilePath: { surfaceId, path: null }
+        });
+        const firstPlacementId = next.surfaces[surfaceId].placementIds[0] ?? null;
+        setSelectedSurfaceId(surfaceId);
+        setFocusedPlacementId(firstPlacementId);
+        setSelectedPlacementIds(new Set(firstPlacementId ? [firstPlacementId] : []));
+        setActivePage("placement");
+        setReorderMode(false);
+        setMessage("Pop-out default loaded. Use Save Pop-out Settings to keep it.");
         return;
       }
       const surface = store.committed.surfaces[selectedSurfaceId];
@@ -2138,9 +2161,14 @@ function ButtonEditorContent({
       return false;
     }
     const independentOwnerPlacementId = resolveIndependentOwnerPlacementId(document, surfaceId);
+    const layoutSurface = label === "Reorder Buttons" ? {
+      ...surface,
+      width: Math.max(surface.width, ...orderedPlacements.map((placement) => placement.rect.x + placement.rect.width)),
+      height: Math.max(surface.height, ...orderedPlacements.map((placement) => placement.rect.y + placement.rect.height))
+    } : surface;
     const geometryIssues = validateExactButtonLayoutGeometry(
       orderedPlacements.filter((placement) => placement.id !== independentOwnerPlacementId),
-      surface
+      layoutSurface
     );
     if (geometryIssues.length > 0) {
       setMessage(geometryIssues[0].message);
@@ -2149,10 +2177,14 @@ function ButtonEditorContent({
 
     store.transact((draft) => {
       Object.assign(draft.surfaces[surfaceId], surfacePatch, {
+        width: layoutSurface.width,
+        height: layoutSurface.height,
         placementIds: [...orderedPlacementIds]
       });
       orderedPlacements.forEach((placement) => {
-        Object.assign(draft.placements[placement.id], placement.rect, {
+        const target = draft.placements[placement.id];
+        if (!target) return;
+        Object.assign(target, placement.rect, {
           zIndex: placement.zIndex,
           ...(placement.id === independentOwnerPlacementId ? {} : placementPatch)
         });
@@ -2271,8 +2303,10 @@ function ButtonEditorContent({
     setMessage(null);
     store.transact(
       (draft) => {
+        const target = draft.placements[placementId];
+        if (!target) return;
         Object.assign(
-          draft.placements[placementId],
+          target,
           rect,
           sizingMode
             ? buttonPlacementSizingPatch({
@@ -2866,7 +2900,10 @@ function ButtonEditorContent({
       gap: buttonSpacingPixelsFromMillimeters(document.settings.buttonSpacingMm),
       gridSize: document.settings.gridSize
     });
-    if (target) store.transact((draft) => { Object.assign(draft.placements[placementId], target); }, { label: "Measure new Button" });
+    if (target) store.transact((draft) => {
+      const placement = draft.placements[placementId];
+      if (placement) Object.assign(placement, target);
+    }, { label: "Measure new Button" });
   };
 
   const selectWorkspacePlacement = useCallback((

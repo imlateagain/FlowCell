@@ -376,6 +376,12 @@ class FlowCellApp {
             Hotkey "Pause", ObjBindMethod(this, "HandleEmergencyMacroStop"), "On"
             HotIf
             this.logger.Info("Application started.")
+        } else if this.isVisualHost && flowCellBackendRole = "development" {
+            ; Development owns its package pass-through actions while its own
+            ; frontend is open; ordinary global bindings remain installed-only.
+            this.actionHotkeyManager.LoadFromDisk()
+            this.actionHotkeyManager.ApplyHotkey()
+            this.logger.Info("Development backend loaded package pass-through shortcuts.")
         } else {
             this.logger.Info("Backend started without global shortcuts. Role=" flowCellBackendRole)
         }
@@ -4251,11 +4257,14 @@ class ActionHotkeyManager {
 
     ApplyHotkey() {
         global flowCellBackendRole
-        if flowCellBackendRole != "installed"
-            return
         this.UnregisterHotkeys()
-        for actionId, shortcut in this.shortcuts
+        for actionId, shortcut in this.shortcuts {
+            action := this.app.GetActionById(actionId)
+            if flowCellBackendRole = "development"
+                && (!(action is ProgramBindAction) || !action.PassThroughHotkey)
+                continue
             this.statuses[actionId] := this.TryRegisterHotkey(actionId, shortcut)
+        }
     }
 
     TryRegisterHotkey(actionId, shortcut) {
@@ -4301,9 +4310,14 @@ class ActionHotkeyManager {
     }
 
     ActionAllowed(startup, originalCallback, windowTitle, *) {
-        global flowCellResourceRoot
-        if !startup && !FlowCellStartupShortcutPolicy.FrontendOpen(flowCellResourceRoot)
-            return false
+        global flowCellResourceRoot, flowCellBackendRole
+        if !startup {
+            if flowCellBackendRole = "development" {
+                if !FlowCellStartupShortcutPolicy.DevelopmentFrontendOpen(flowCellResourceRoot)
+                    return false
+            } else if !FlowCellStartupShortcutPolicy.FrontendOpen(flowCellResourceRoot)
+                return false
+        }
         if IsObject(originalCallback)
             return originalCallback.Call()
         return windowTitle = "" || !!WinActive(windowTitle)

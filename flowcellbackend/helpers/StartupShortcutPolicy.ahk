@@ -186,6 +186,20 @@ class FlowCellStartupShortcutPolicy {
         return FileExist(cache) ? cache : ""
     }
 
+    static DevelopmentFrontendOpen(resourceRoot) {
+        try {
+            expected := resourceRoot "\FlowCellFrontend\src-tauri\target\release\flowcell_frontend.exe"
+            for hwnd in WinGetList("ahk_exe flowcell_frontend.exe") {
+                window := "ahk_id " hwnd
+                if WinGetTitle(window) = "FlowCell Development" && DllCall("user32\IsWindowVisible", "ptr", hwnd, "int")
+                    && this.SamePhysicalPath(WinGetProcessPath(window), expected)
+                    return true
+            }
+        } catch {
+        }
+        return false
+    }
+
     static FrontendOpen(resourceRoot) {
         try {
             expected := resourceRoot "\flowcell_frontend.exe"

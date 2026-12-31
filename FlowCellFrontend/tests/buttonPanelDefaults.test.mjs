@@ -8,6 +8,8 @@ const compiled = (path) => import(new URL(`./${output}/${path}.js`, import.meta.
 const { createButtonStateDocument, ensureMainPageSkinDefaults } = await compiled("button/state/buttonDefaults");
 const { mergeLegacyInstallsIntoDocument, reconcileBundledProgramSources } = await compiled("button/state/ButtonStateRepository");
 const { ensureDefaultPanelPopout, ensureRegularPopout, ensureFanSetup } = await compiled("button/state/buttonDocumentOperations");
+const { removePopoutButtons } = await compiled("button/editor/buttonEditorMembership");
+const { buildButtonSettingsScopedDocument } = await compiled("button/editor/buttonEditorSaveScopes");
 const { applyPanelPopoutPreset, availablePanelPopoutPresets, availablePanelPopoutPresetsForPanel,
   panelPopoutPresetFromPath, panelPopoutPresetPath } = await compiled("button/state/buttonPanelPopoutPresets");
 const { validateButtonStateDocument } = await compiled("button/state/buttonStateValidation");
@@ -60,6 +62,29 @@ function collectionsFixture() {
   addPanel(document, records);
   return { document, records };
 }
+
+test("saving a reduced popout preserves main buttons and restores the full main-page default", () => {
+  const document = createButtonStateDocument();
+  const first = record("first", "first.py");
+  const second = record("second", "second.py");
+  const tool = { ...record("tool", "tool.flowcell-source.json"), role: "tool-set-owner", executionTarget: null };
+  addPanel(document, [first, second, tool]);
+  const originalPanel = structuredClone(document.surfaces.panel.placementIds.map(id => document.placements[id]));
+  const unit = ensureDefaultPanelPopout(document, first.id);
+  assert.deepEqual(unit.memberPlacementIds.map(id => document.placements[id].buttonId), ["first", "second", "tool"]);
+  const draft = structuredClone(document);
+  const removed = draft.popoutUnits[unit.id].memberPlacementIds.find(id => draft.placements[id].buttonId === second.id);
+  removePopoutButtons(draft, unit.surfaceId, [removed]);
+  const saved = buildButtonSettingsScopedDocument(document, draft, unit.surfaceId, { programName: "Blender", panelName: "Collections" });
+  assert.deepEqual(saved.surfaces.panel.placementIds.map(id => saved.placements[id]), originalPanel);
+  assert.deepEqual(saved.popoutUnits[unit.id].memberPlacementIds.map(id => saved.placements[id].buttonId), ["first", "tool"]);
+  const restoredDraft = structuredClone(saved);
+  const restored = ensureDefaultPanelPopout(restoredDraft, first.id, { resetLayout: true, unitId: unit.id });
+  assert.deepEqual(restored.memberPlacementIds.map(id => restoredDraft.placements[id].buttonId), ["first", "second", "tool"]);
+  const restoredSaved = buildButtonSettingsScopedDocument(saved, restoredDraft, restored.surfaceId, { programName: "Blender", panelName: "Collections" });
+  assert.deepEqual(restoredSaved.popoutUnits[restored.id].memberPlacementIds.map(id => restoredSaved.placements[id].buttonId), ["first", "second", "tool"]);
+  assert.deepEqual(restoredSaved.surfaces.panel.placementIds.map(id => restoredSaved.placements[id]), originalPanel);
+});
 
 test("neutral shared defaults keep Concrete scoped to Main and preserve explicit assignments", () => {
   const document = createButtonStateDocument();

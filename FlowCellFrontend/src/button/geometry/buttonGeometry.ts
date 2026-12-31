@@ -1423,7 +1423,19 @@ export function buildButtonReorderRowCandidates(args: {
     columnIndex: number,
     targetY: number
   ) => {
-    const compacted = compactButtonPlacementRows(rows, args.surface, {
+    // Re-order may grow the surface. A row's capacity is determined by its
+    // contents, not by the width of the old layout.
+    const widestRow = Math.max(0, ...rows.map((row) =>
+      row.placements.reduce((width, placement, index) =>
+        width + (index > 0 ? gap : 0) + placement.rect.width, 0)
+    ));
+    const highestOffset = Math.max(0, ...rows.map((row) => row.topOffset ?? 0));
+    const totalRowHeight = rows.reduce((height, row) => height + rowHeight(row) + gap, 0);
+    const expandedSurface = {
+      width: Math.max(args.surface.width, anchorX + widestRow),
+      height: Math.max(args.surface.height, anchorY + highestOffset + totalRowHeight)
+    };
+    const compacted = compactButtonPlacementRows(rows, expandedSurface, {
       anchorX,
       anchorY,
       gap,

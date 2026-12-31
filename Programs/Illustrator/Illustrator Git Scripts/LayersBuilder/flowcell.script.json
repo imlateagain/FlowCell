@@ -26,10 +26,10 @@
     "assets": [],
     "window": {
       "title": "Layer Tree",
-      "width": 360,
+      "width": 341,
       "height": 640,
       "minWidth": 300,
-      "minHeight": 420,
+      "minHeight": 265,
       "frameless": true,
       "showInTaskbar": true
     },
@@ -93,6 +93,10 @@
                   "depth": {
                     "type": "number"
                   },
+                  "color": { "type": "string" },
+                  "selection": { "type": "string" },
+                  "previewPath": { "type": "string" },
+                  "previewFill": { "type": "string" },
                   "itemCount": {
                     "type": "number"
                   },
@@ -177,6 +181,10 @@
                   "depth": {
                     "type": "number"
                   },
+                  "color": { "type": "string" },
+                  "selection": { "type": "string" },
+                  "previewPath": { "type": "string" },
+                  "previewFill": { "type": "string" },
                   "itemCount": {
                     "type": "number"
                   },
@@ -311,6 +319,10 @@
                   "depth": {
                     "type": "number"
                   },
+                  "color": { "type": "string" },
+                  "selection": { "type": "string" },
+                  "previewPath": { "type": "string" },
+                  "previewFill": { "type": "string" },
                   "itemCount": {
                     "type": "number"
                   },
@@ -399,6 +411,10 @@
                   "depth": {
                     "type": "number"
                   },
+                  "color": { "type": "string" },
+                  "selection": { "type": "string" },
+                  "previewPath": { "type": "string" },
+                  "previewFill": { "type": "string" },
                   "itemCount": {
                     "type": "number"
                   },
@@ -483,6 +499,10 @@
                   "depth": {
                     "type": "number"
                   },
+                  "color": { "type": "string" },
+                  "selection": { "type": "string" },
+                  "previewPath": { "type": "string" },
+                  "previewFill": { "type": "string" },
                   "itemCount": {
                     "type": "number"
                   },
@@ -571,6 +591,10 @@
                   "depth": {
                     "type": "number"
                   },
+                  "color": { "type": "string" },
+                  "selection": { "type": "string" },
+                  "previewPath": { "type": "string" },
+                  "previewFill": { "type": "string" },
                   "itemCount": {
                     "type": "number"
                   },
@@ -659,6 +683,10 @@
                   "depth": {
                     "type": "number"
                   },
+                  "color": { "type": "string" },
+                  "selection": { "type": "string" },
+                  "previewPath": { "type": "string" },
+                  "previewFill": { "type": "string" },
                   "itemCount": {
                     "type": "number"
                   },
@@ -743,6 +771,10 @@
                   "depth": {
                     "type": "number"
                   },
+                  "color": { "type": "string" },
+                  "selection": { "type": "string" },
+                  "previewPath": { "type": "string" },
+                  "previewFill": { "type": "string" },
                   "itemCount": {
                     "type": "number"
                   },
@@ -832,6 +864,10 @@
                   "depth": {
                     "type": "number"
                   },
+                  "color": { "type": "string" },
+                  "selection": { "type": "string" },
+                  "previewPath": { "type": "string" },
+                  "previewFill": { "type": "string" },
                   "itemCount": {
                     "type": "number"
                   },
@@ -913,6 +949,10 @@
                   "depth": {
                     "type": "number"
                   },
+                  "color": { "type": "string" },
+                  "selection": { "type": "string" },
+                  "previewPath": { "type": "string" },
+                  "previewFill": { "type": "string" },
                   "itemCount": {
                     "type": "number"
                   },
@@ -994,6 +1034,10 @@
                   "depth": {
                     "type": "number"
                   },
+                  "color": { "type": "string" },
+                  "selection": { "type": "string" },
+                  "previewPath": { "type": "string" },
+                  "previewFill": { "type": "string" },
                   "itemCount": {
                     "type": "number"
                   },

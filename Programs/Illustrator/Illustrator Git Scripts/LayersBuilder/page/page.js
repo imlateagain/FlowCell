@@ -151,6 +151,10 @@
     return current;
   }
 
+  function layerColor(value) {
+    return typeof value === "string" && /^#[0-9a-f]{6}$/i.test(value) ? value : "";
+  }
+
   function normalizeNode(value, fallbackDepth) {
     if (!value || typeof value !== "object" || Array.isArray(value)) return null;
     if (typeof value.key !== "string" || typeof value.name !== "string") return null;
@@ -161,9 +165,19 @@
           return child !== null;
         })
       : [];
+    var selected = value.selection === "all" || value.selection === "partial" ||
+      children.some(function (child) { return child.selection; });
+    var allSelected = (value.itemCount ? value.selection === "all" : children.length > 0) &&
+      children.every(function (child) { return child.selection === "all"; });
+    var preview = children.find(function (child) { return !child.hidden && child.previewPath; });
     return {
       key: value.key,
       name: value.name,
+      kind: value.kind === "object" ? "object" : "layer",
+      color: layerColor(value.color),
+      selection: selected ? (allSelected ? "all" : "partial") : "",
+      previewPath: value.previewPath || (preview && preview.previewPath),
+      previewFill: value.previewPath ? layerColor(value.previewFill) : preview && preview.previewFill,
       locked: value.locked === true,
       hidden: value.hidden === true,
       depth: typeof value.depth === "number" && Number.isFinite(value.depth)
@@ -275,13 +289,25 @@
     });
   }
 
-  function makeRowButton(className, label, text, handler) {
+  function rowIcon(viewBox, data, fill) {
+    var svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+    svg.setAttribute("viewBox", viewBox);
+    svg.setAttribute("aria-hidden", "true");
+    var path = document.createElementNS(svg.namespaceURI, "path");
+    path.setAttribute("d", data);
+    path.setAttribute("fill", fill || "currentColor");
+    path.setAttribute("fill-rule", "evenodd");
+    svg.appendChild(path);
+    return svg;
+  }
+
+  function makeRowButton(className, label, icon, handler) {
     var button = document.createElement("button");
     button.type = "button";
     button.className = "layer-tree__row-button " + className;
     button.setAttribute("aria-label", label);
     button.title = label;
-    button.textContent = text;
+    if (icon) button.appendChild(icon);
     button.disabled = state.busy;
     button.addEventListener("click", function (event) {
       event.stopPropagation();
@@ -378,6 +404,8 @@
     var targetKey = targetRow && typeof targetRow.dataset.key === "string"
       ? targetRow.dataset.key
       : "";
+    var targetNode = targetKey ? findNode(targetKey) : null;
+    if (targetNode && targetNode.kind === "object") targetKey = "";
     var isArtworkDrag = state.dragMode === "artwork";
     var isCopyDrop = isArtworkDrag && event.altKey;
     state.dragTargetKey = "";
@@ -487,25 +515,47 @@
       row.setAttribute("aria-level", String(node.depth + 1));
       row.setAttribute("aria-selected", state.highlightedKeys.has(node.key) ? "true" : "false");
       if (hasChildren) row.setAttribute("aria-expanded", expanded ? "true" : "false");
-      row.style.paddingLeft = String(4 + node.depth * 16) + "px";
-      row.title = "Click to make " + node.name + " active in Illustrator. Drag it onto another layer to move it inside.";
+      row.style.setProperty("--indent", String(node.depth * 23) + "px");
+      if (node.color) row.style.setProperty("--layer-color", node.color);
+      row.dataset.selection = node.selection;
+      row.title = node.name + " (" + node.itemCount + " items). Drag onto a layer to move inside it. Space-drag to move the window.";
 
-      row.appendChild(makeRowButton(
-        "layer-tree__twisty",
-        hasChildren ? (expanded ? "Collapse " : "Expand ") + node.name : "No child layers",
-        hasChildren ? (expanded ? "\u25BE" : "\u25B8") : "",
-        function () {
-          if (!hasChildren) return;
-          if (expanded) state.expandedKeys.delete(node.key);
-          else state.expandedKeys.add(node.key);
-          render();
-          void persistOwnerState().catch(function () {});
-        }
-      ));
+      if (node.kind === "object") {
+        row.title = node.name;
+        var visibility = document.createElement("span");
+        visibility.className = "layer-tree__row-button layer-tree__visibility";
+        if (!node.hidden) visibility.appendChild(rowIcon("0 0 13 8", "M0 4Q6.5 -3.2 13 4Q6.5 11.2 0 4ZM4 4a2.5 2.5 0 1 0 5 0a2.5 2.5 0 1 0 -5 0"));
+        row.appendChild(visibility);
+        var lock = document.createElement("span");
+        lock.className = "layer-tree__row-button layer-tree__lock";
+        if (node.locked) lock.appendChild(rowIcon("0 0 8 10", "M1 4V3a3 3 0 0 1 6 0v1h1v6H0V4ZM2 4h4V3a2 2 0 0 0 -4 0Z"));
+        row.appendChild(lock);
+        var spacer = document.createElement("span");
+        spacer.className = "layer-tree__twisty";
+        row.appendChild(spacer);
+        var objectThumbnail = document.createElement("span");
+        objectThumbnail.className = "layer-tree__thumbnail";
+        if (node.previewPath) objectThumbnail.appendChild(rowIcon("0 0 16 16", node.previewPath, "none"));
+        row.appendChild(objectThumbnail);
+        var objectName = document.createElement("span");
+        objectName.className = "layer-tree__name";
+        objectName.textContent = node.name;
+        row.appendChild(objectName);
+        var objectTarget = document.createElement("span");
+        objectTarget.className = "layer-tree__row-button layer-tree__target";
+        row.appendChild(objectTarget);
+        var objectSelection = document.createElement("span");
+        objectSelection.className = "layer-tree__row-button layer-tree__selection-proxy";
+        row.appendChild(objectSelection);
+        elements.rows.appendChild(row);
+        return;
+      }
+
       row.appendChild(makeRowButton(
         "layer-tree__visibility",
         node.hidden ? "Show " + node.name : "Hide " + node.name,
-        node.hidden ? "\u25CB" : "\u25C9",
+        node.hidden ? null : rowIcon("0 0 13 8",
+          "M0 4Q6.5 -3.2 13 4Q6.5 11.2 0 4ZM4 4a2.5 2.5 0 1 0 5 0a2.5 2.5 0 1 0 -5 0M5 4a1.5 1.5 0 1 0 3 0a1.5 1.5 0 1 0 -3 0"),
         function () {
           void runAction(
             "set-visible",
@@ -517,7 +567,8 @@
       row.appendChild(makeRowButton(
         "layer-tree__lock",
         node.locked ? "Unlock " + node.name : "Lock " + node.name,
-        node.locked ? "\u{1F512}" : "\u{1F513}",
+        node.locked ? rowIcon("0 0 8 10",
+          "M1 4V3a3 3 0 0 1 6 0v1h1v6H0V4ZM2 4h4V3a2 2 0 0 0 -4 0ZM3 6h2v1l-.4 2H3.4Z") : null,
         function () {
           void runAction(
             "set-lock",
@@ -527,21 +578,35 @@
         }
       ));
 
+      row.appendChild(makeRowButton(
+        "layer-tree__twisty",
+        hasChildren ? (expanded ? "Collapse " : "Expand ") + node.name : "No child layers",
+        hasChildren ? rowIcon("0 0 9 9", expanded ? "M0 3L1 2L4.5 5L8 2L9 3L4.5 7Z" : "M1 1L2 0L6 4.5L2 9L1 8L4 4.5Z") : null,
+        function () {
+          if (!hasChildren) return;
+          if (expanded) state.expandedKeys.delete(node.key);
+          else state.expandedKeys.add(node.key);
+          render();
+          void persistOwnerState().catch(function () {});
+        }
+      ));
+
+      var thumbnail = document.createElement("span");
+      thumbnail.className = "layer-tree__thumbnail";
+      if (node.previewPath) {
+        thumbnail.appendChild(rowIcon("0 0 16 16", node.previewPath, node.previewFill || "none"));
+      }
+      row.appendChild(thumbnail);
+
       var name = document.createElement("span");
       name.className = "layer-tree__name";
       name.textContent = node.name;
       row.appendChild(name);
 
-      var count = document.createElement("span");
-      count.className = "layer-tree__count";
-      count.textContent = node.itemCount > 0 ? String(node.itemCount) : "";
-      count.setAttribute("aria-label", String(node.itemCount) + " items");
-      row.appendChild(count);
-
       row.appendChild(makeRowButton(
         "layer-tree__target",
         "Select the contents of " + node.name,
-        "",
+        null,
         function () {
           void runAction(
             "select-contents",

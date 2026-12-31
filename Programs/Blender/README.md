@@ -17,10 +17,14 @@ scene's units or geometry. Existing installations receive the readout wiring
 through the normal catalog version synchronization after updating to XYZ 1.0.3;
 the existing Button skins, placements, and IDs are preserved.
 
-Lithophane 1.1.4 creates physical thickness independent of Blender's scene unit
+Lithophane 1.1.6 creates physical thickness independent of Blender's scene unit
 scale. Its image picker offers Minimum thickness (mm) and Maximum thickness (mm),
-defaulting to 0.1 and 17.0 mm. Dark pixels use the minimum; light pixels use the
-maximum. Both values must be finite and positive, with maximum at least minimum;
+defaulting to 0.1 and 17.0 mm. Nonuniform generated relief is normalized so its
+lowest top surface reaches the minimum and its highest reaches the maximum,
+even when the input image contains no pure black or pure white. For transparent
+images, the measurement excludes transparent texture-filter fringes. A uniform image
+keeps its original brightness-based thickness because it has no relief range.
+Both values must be finite and positive, with maximum at least minimum;
 equal values produce a uniform sheet. The alpha cutoff still removes transparent
 areas before solidifying, and DPI/explicit image width and height still set X/Y.
 The managed bridge accepts optional `min_thickness_mm` and `max_thickness_mm`

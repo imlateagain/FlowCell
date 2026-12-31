@@ -426,7 +426,7 @@
     },
     {
       "id": "blender.orca",
-      "version": "1.0.1",
+      "version": "1.0.2",
       "panelName": "Files",
       "sourcePath": "Blender Git Scripts/Files/orca.py",
       "importKind": "script",
@@ -494,7 +494,7 @@
     },
     {
       "id": "blender.lithophane",
-      "version": "1.1.4",
+      "version": "1.1.6",
       "panelName": "Utility",
       "sourcePath": "Blender Git Scripts/Utility/lithophane.py",
       "importKind": "script",
@@ -503,7 +503,7 @@
       "required": false,
       "dependencies": [],
       "installEffects": [
-        "Installs the alpha-aware, dimension-preserving Blender Lithophane Button with collision-safe numeric object naming into Utility."
+        "Installs the alpha-aware Blender Lithophane Button with normalized physical relief depth and dimension-preserving, collision-safe object creation into Utility."
       ],
       "installIfMissing": true,
       "installOnAdd": true,
@@ -693,6 +693,19 @@
       "sourcePath": "Blender Git Scripts/Utility/transform.py",
       "importKind": "script",
       "displayLabel": "Transform",
+      "sourceKind": "script",
+      "required": false,
+      "dependencies": [],
+      "installEffects": [],
+      "installOnAdd": true
+    },
+    {
+      "id": "blender.circle-origin-vertices",
+      "version": "1.0.0",
+      "panelName": "Utility",
+      "sourcePath": "Blender Git Scripts/Utility/circle_origin_vertices.py",
+      "importKind": "script",
+      "displayLabel": "Circle Origin Vertices",
       "sourceKind": "script",
       "required": false,
       "dependencies": [],

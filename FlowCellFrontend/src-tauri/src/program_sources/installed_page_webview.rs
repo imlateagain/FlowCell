@@ -70,6 +70,7 @@ fn is_valid_page_message(message_json: &str, expected_nonce: &str) -> bool {
         return false;
     }
     match message_field(&object, "type") {
+        Some("start-drag") => object.len() == 3,
         Some("undo") => {
             let request_id = message_field(&object, "requestId").unwrap_or_default();
             object.len() == 5
@@ -499,6 +500,17 @@ mod tests {
         assert!(!is_valid_page_message(&response.to_string(), "other"));
         assert!(validate_window_label("flowcell-theme-editor").is_ok());
         assert!(validate_window_label("flowcell-main").is_err());
+    }
+
+    #[test]
+    fn page_drag_is_bound_to_its_host_and_takes_no_arguments() {
+        let mut request = serde_json::json!({
+            "channel": "flowcell-installed-page", "type": "start-drag", "nonce": "drag-1"
+        });
+        assert!(is_valid_page_message(&request.to_string(), "drag-1"));
+        assert!(!is_valid_page_message(&request.to_string(), "other"));
+        request["window"] = serde_json::json!("main");
+        assert!(!is_valid_page_message(&request.to_string(), "drag-1"));
     }
 
     #[test]

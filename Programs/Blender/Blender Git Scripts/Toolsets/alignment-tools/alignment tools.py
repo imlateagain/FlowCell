@@ -1,21 +1,21 @@
 # Description: Selected objects go to the active-object min, center, max, surface, and origin alignment.
 # Description x_min: Align X minimum to the active object; Shift: world origin; Control: 3D cursor.
-# Description x_center: Center X bounds; Alt: align object origins to the active origin. Shift: world; Control: cursor.
+# Description x_center: Align bounding-box centers to the active object. Shift: align all selected objects to the world origin. Control: align all selected objects to the 3D cursor. Hold Alt to use object origins instead of bounding-box centers. With Group on, alignment uses the combined bounding box.
 # Description x_max: Align X maximum to the active object; Shift: world origin; Control: 3D cursor.
 # Description x_surface: Align to outside the active object bounds.
 # Description x_geo: Align origin to the active object.
 # Description y_min: Align Y minimum to the active object; Shift: world origin; Control: 3D cursor.
-# Description y_center: Center Y bounds; Alt: align object origins to the active origin. Shift: world; Control: cursor.
+# Description y_center: Align bounding-box centers to the active object. Shift: align all selected objects to the world origin. Control: align all selected objects to the 3D cursor. Hold Alt to use object origins instead of bounding-box centers. With Group on, alignment uses the combined bounding box.
 # Description y_max: Align Y maximum to the active object; Shift: world origin; Control: 3D cursor.
 # Description y_surface: Align to outside the active object bounds.
 # Description y_geo: Align origin to the active object.
 # Description z_min: Align Z minimum to the active object; Shift: world origin; Control: 3D cursor.
-# Description z_center: Center Z bounds; Alt: align object origins to the active origin. Shift: world; Control: cursor.
+# Description z_center: Align bounding-box centers to the active object. Shift: align all selected objects to the world origin. Control: align all selected objects to the 3D cursor. Hold Alt to use object origins instead of bounding-box centers. With Group on, alignment uses the combined bounding box.
 # Description z_max: Align Z maximum to the active object; Shift: world origin; Control: 3D cursor.
 # Description z_surface: Align to outside the active object bounds.
 # Description z_geo: Align origin to the active object.
-# Description center_everything: Center the selection to the active object across all axes. Shift: world origin; Control: 3D cursor.
-# Description center_xy: Center selected objects on the active object in X and Y without changing Z.
+# Description center_everything: Align bounding-box centers to the active object. Shift: align all selected objects to the world origin. Control: align all selected objects to the 3D cursor. Hold Alt to use object origins instead of bounding-box centers. With Group on, alignment uses the combined bounding box.
+# Description center_xy: Align bounding-box centers to the active object. Shift: align all selected objects to the world origin. Control: align all selected objects to the 3D cursor. Hold Alt to use object origins instead of bounding-box centers. With Group on, alignment uses the combined bounding box.
 
 
 
@@ -335,12 +335,18 @@ def _run_alignment(context, data):
             elif centering or mode == "CENTER":
                 target = target_center[index]
                 source = matrices[objects[0]].translation[index] if origin_center and not grouped else obj_center[index]
-            elif mode == "MIN":
-                target = active_min[index]
-                source = obj_max[index] if flipped else obj_min[index]
-            else:
-                target = active_max[index]
-                source = obj_min[index] if flipped else obj_max[index]
+            elif mode in {"MIN", "MAX"}:
+                use_min = mode == "MIN"
+                source_min = obj_max[index] if flipped else obj_min[index]
+                source_max = obj_min[index] if flipped else obj_max[index]
+                # Z edge buttons alternate when their requested edge is already aligned.
+                if name == "Z":
+                    requested_source = source_min if use_min else source_max
+                    requested_target = active_min[index] if use_min else active_max[index]
+                    if abs(requested_source - requested_target) <= 1e-6:
+                        use_min = not use_min
+                source = source_min if use_min else source_max
+                target = active_min[index] if use_min else active_max[index]
             if locked:
                 distance = source - ref
                 if abs(distance) < 1e-7:

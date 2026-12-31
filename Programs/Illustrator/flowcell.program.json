@@ -56,6 +56,21 @@
   "supportsToolsetManifests": true,
   "bundledSources": [
     {
+      "id": "illustrator.layers-builder.live-child",
+      "version": "1.0.0",
+      "panelName": "Layers",
+      "sourcePath": "Illustrator Git Scripts/Layers Builder/live-child",
+      "importKind": "script",
+      "displayLabel": "Live Child",
+      "sourceKind": "script",
+      "required": false,
+      "dependencies": [],
+      "installEffects": ["Installs the Live Child Illustrator Button into Layers."],
+      "installOnAdd": true,
+      "legacyMatchLabel": "live child",
+      "legacyMatchKind": "script"
+    },
+    {
       "id": "illustrator.layers-builder.new-layer",
       "version": "1.0.0",
       "panelName": "Layers",
@@ -552,7 +567,7 @@
     },
     {
       "id": "illustrator.layer-tree",
-      "version": "3.0.17",
+      "version": "3.0.19",
       "panelName": "Layers",
       "sourcePath": "Illustrator Git Scripts/LayersBuilder",
       "importKind": "script",

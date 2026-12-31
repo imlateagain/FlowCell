@@ -966,7 +966,10 @@
                 restoreLayerStates(deleteStates);
             }
         } else if (op === 'duplicate') {
-            var dupTargets = selectedOrHighlightedLayerTargets(args.keys);
+            var selectedDupKeys = selectedObjectLayerKeys();
+            var dupTargets = selectedDupKeys.length ? resolvedLayerTargets(selectedDupKeys) : selectedOrHighlightedLayerTargets(args.keys);
+            // Copy parents before selected children so the parent copy reflects the original tree.
+            dupTargets.sort(function (a, b) { return a.key.split('.').length - b.key.split('.').length; });
             var duplicateStates = [];
             var duplicateItemStates = [];
             var duplicateItems = [];

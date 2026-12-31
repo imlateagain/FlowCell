@@ -4,6 +4,7 @@ import { getCurrentWindow } from "@tauri-apps/api/window";
 import { useEffect, useMemo, useRef, useState } from "react";
 
 import type { InstalledPageWindowContext } from "../../lib/windowContext";
+import { getNativeInputSnapshot, listenNativeInputSnapshots } from "../../lib/nativeKeyState";
 import { installProgramUndoKeys, trackProgramAction, type ProgramUndoShortcut } from "../../lib/programUndo";
 import { forwardProgramUndo } from "../../lib/tauri";
 import {
@@ -213,7 +214,8 @@ function buildBridgeSource(descriptor: InstalledPageDescriptor, nonce: string): 
     themeContribution: descriptor.themeContribution,
     embeddedTheme: descriptor.embeddedTheme === true,
     coreOwned: descriptor.coreOwned === true,
-    frameless: descriptor.window?.frameless === true
+    frameless: descriptor.window?.frameless === true,
+    spaceDrag: !descriptor.embeddedTheme && descriptor.window?.frameless === true && descriptor.window.showInTaskbar === true
   };
   return escapeInlineScript(`(() => {
     "use strict";
@@ -251,6 +253,45 @@ function buildBridgeSource(descriptor: InstalledPageDescriptor, nonce: string): 
     let activeThemeRequest = null;
     const themeCancelled = () => new Error("FLOWCELL_THEME_OUTCOME_UNKNOWN: The Theme operation stopped waiting. Blender may already have changed; refresh before retrying.");
     const descriptor = Object.freeze(${JSON.stringify(publicDescriptor)});
+    // The raw child webview receives pointer events before the host can see them.
+    if (descriptor.spaceDrag) {
+      let spaceDown = false;
+      let suppressClick = false;
+      const editing = (target) => target?.isContentEditable || target?.closest?.("input, textarea, select");
+      const setSpace = (down) => {
+        spaceDown = down;
+        document.documentElement.toggleAttribute("data-space-drag", down && !editing(document.activeElement));
+      };
+      addEventListener("keydown", (event) => {
+        if (event.code !== "Space" || event.isComposing || editing(event.target)) return;
+        event.preventDefault();
+        setSpace(true);
+      }, true);
+      addEventListener("keyup", (event) => {
+        if (event.code === "Space") setSpace(false);
+      }, true);
+      addEventListener("blur", () => setSpace(false));
+      addEventListener("message", (event) => {
+        const data = event.data;
+        if (event.source === window && data?.channel === channel && data.nonce === nonce && data.type === "space-drag") {
+          setSpace(data.down === true);
+        }
+      });
+      addEventListener("pointerdown", (event) => {
+        if (event.button !== 0) return;
+        suppressClick = spaceDown && !editing(event.target) && !editing(document.activeElement);
+        if (!suppressClick) return;
+        event.preventDefault();
+        event.stopImmediatePropagation();
+        sendNative({ channel, type: "start-drag", nonce });
+      }, true);
+      addEventListener("click", (event) => {
+        if (!suppressClick || event.detail === 0) return;
+        suppressClick = false;
+        event.preventDefault();
+        event.stopImmediatePropagation();
+      }, true);
+    }
     const request = (actionId, payload = {}) => new Promise((resolve, reject) => {
       const themeRequest = activeThemeRequest;
       if (themeRequest && themeRequest.cancelled) { reject(themeCancelled()); return; }
@@ -425,6 +466,7 @@ export default function InstalledPageWindowPage({
   const [error, setError] = useState<string | null>(null);
   const [isolationVerified, setIsolationVerified] = useState(false);
   const [themeReady, setThemeReady] = useState(false);
+  const resizableFrame = !embedded && descriptor?.window.frameless && descriptor.window.showInTaskbar;
   const closeInProgressRef = useRef(false);
   const hostRef = useRef<HTMLElement | null>(null);
   const visibleRef = useRef(embeddedVisible);
@@ -434,7 +476,7 @@ export default function InstalledPageWindowPage({
   const themeRequests = useRef(new Map<string, { resolve: (value: unknown) => void; reject: (error: Error) => void; timer: ReturnType<typeof setTimeout>; operation: string }>());
   const readBounds = () => {
     const rect = hostRef.current?.getBoundingClientRect();
-    if ((!embedded && !(descriptor?.window.frameless && descriptor.window.showInTaskbar)) || !rect) return undefined;
+    if ((!embedded && !resizableFrame) || !rect) return undefined;
     const ratio = window.devicePixelRatio || 1;
     return { visible: visibleRef.current && rect.width > 0 && rect.height > 0, x: Math.max(0, Math.round(rect.left * ratio)), y: Math.max(0, Math.round(rect.top * ratio)),
       width: Math.max(1, Math.round(rect.width * ratio)), height: Math.max(1, Math.round(rect.height * ratio)) };
@@ -579,6 +621,12 @@ export default function InstalledPageWindowPage({
             return;
           }
           if (isRecord(message) && message.channel === "flowcell-installed-page" && message.nonce === nonce) {
+            if (message.type === "start-drag" && resizableFrame) {
+              void getNativeInputSnapshot().then((input) => {
+                if (!disposed && input?.spaceDown && input.primaryButtonDown) return currentWindow.startDragging();
+              }).catch((reason) => console.warn("Could not move the page window", reason));
+              return;
+            }
             if (message.type === "close" && descriptor.window.frameless) {
               void currentWindow.close().catch((reason) => setError(formatError(reason)));
               return;
@@ -722,7 +770,29 @@ export default function InstalledPageWindowPage({
       callbacksRef.current.onThemeBridge?.(null);
       void invoke("unmount_installed_page_webview").catch(() => {});
     };
-  }, [context, descriptor, nonce, pageDocument, embedded, builtinPage]);
+  }, [context, descriptor, nonce, pageDocument, embedded, builtinPage, resizableFrame]);
+
+  // Space may already be held in the drawing application when the pointer enters.
+  useEffect(() => {
+    if (!resizableFrame || !isolationVerified) return;
+    let disposed = false;
+    let lastSpace: boolean | undefined;
+    const forwardSpace = ({ spaceDown }: { spaceDown: boolean }) => {
+      if (disposed || lastSpace === spaceDown) return;
+      lastSpace = spaceDown;
+      void invoke("post_installed_page_webview_message", {
+        messageJson: JSON.stringify({ channel: "flowcell-installed-page", type: "space-drag", nonce, down: spaceDown })
+      }).catch(() => { lastSpace = undefined; });
+    };
+    const subscription = listenNativeInputSnapshots(forwardSpace);
+    void getNativeInputSnapshot().then((input) => {
+      if (input && lastSpace === undefined) forwardSpace(input);
+    });
+    return () => {
+      disposed = true;
+      void subscription.then((unlisten) => unlisten());
+    };
+  }, [resizableFrame, isolationVerified, nonce]);
 
   useEffect(() => {
     if (!descriptor || !isolationVerified || descriptor.refreshEvents.length === 0) return;
@@ -798,14 +868,16 @@ export default function InstalledPageWindowPage({
   if (!descriptor) {
     return <main ref={hostRef} className="installed-page-host installed-page-host--loading">Loading installed page…</main>;
   }
-  if (!embedded && descriptor.window.frameless && descriptor.window.showInTaskbar) {
+  if (resizableFrame) {
     const directions = ["North", "South", "East", "West", "NorthEast", "NorthWest", "SouthEast", "SouthWest"] as const;
     return <div className="installed-page-resize-shell">
       <main ref={hostRef} className={`installed-page-host installed-page-host--resizable${isolationVerified ? "" : " installed-page-host--loading"}`} aria-label={descriptor.window.title}>{isolationVerified ? null : "Loading installed page…"}</main>
       {directions.map((direction) => <div key={direction} className={`installed-page-resize-handle installed-page-resize-handle--${direction}`} onPointerDown={(event) => {
         if (event.button !== 0) return;
         event.preventDefault();
-        void getCurrentWindow().startResizeDragging(direction);
+        void getNativeInputSnapshot().then((input) => input?.spaceDown
+          ? getCurrentWindow().startDragging()
+          : getCurrentWindow().startResizeDragging(direction));
       }} />)}
     </div>;
   }

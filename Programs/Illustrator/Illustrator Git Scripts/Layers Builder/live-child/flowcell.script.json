@@ -1,0 +1,9 @@
+{
+  "schemaVersion": 1,
+  "id": "illustrator.layers-builder.live-child",
+  "label": "Live Child",
+  "tooltip": "Create a named sublayer directly inside Live.",
+  "program": "Illustrator",
+  "source": "live child.jsx",
+  "execution": { "waitForCompletion": true }
+}

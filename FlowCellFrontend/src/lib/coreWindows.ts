@@ -139,8 +139,8 @@ async function showAndFocus(target: TauriWindow, options: CoreWindowOptions): Pr
     const height = Math.max(1, fitted.Height - (outer.height - inner.height));
     if (options.minimumWidth !== undefined || options.minimumHeight !== undefined) {
       await target.setMinSize(new PhysicalSize(
-        Math.min((options.minimumWidth ?? 0) * monitor.scaleFactor, width),
-        Math.min((options.minimumHeight ?? 0) * monitor.scaleFactor, height)
+        Math.round(Math.min((options.minimumWidth ?? 0) * monitor.scaleFactor, width)),
+        Math.round(Math.min((options.minimumHeight ?? 0) * monitor.scaleFactor, height))
       ));
     }
     await target.setSize(new PhysicalSize(width, height));

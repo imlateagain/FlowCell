@@ -1,0 +1,8 @@
+{
+  "schemaVersion": 1,
+  "id": "plain-krita.files.sync-pc-brushes",
+  "label": "Sync PC Brushes",
+  "tooltip": "Add new brushes from F:\\Brushes\\PC to the Stencil and regular Krita on this PC.",
+  "program": "Krita",
+  "source": "sync_brushes.ps1"
+}

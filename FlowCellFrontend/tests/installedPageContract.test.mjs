@@ -10,6 +10,35 @@ import { confineButtonWindowBoundsToWorkArea } from "./.compiled-button-system/b
 const frontendRoot = join(import.meta.dirname, "..");
 const repoRoot = join(frontendRoot, "..");
 
+test("restored window minimums use whole physical pixels at fractional display scaling", async () => {
+  const source = readFileSync(join(frontendRoot, "src", "lib", "coreWindows.ts"), "utf8");
+  const parsed = ts.createSourceFile("coreWindows.ts", source, ts.ScriptTarget.Latest, true);
+  const fn = parsed.statements.find(statement => ts.isFunctionDeclaration(statement) && statement.name?.text === "showAndFocus");
+  const compiled = ts.transpileModule(fn.getText(parsed), { compilerOptions: { target: ts.ScriptTarget.ES2022 } }).outputText;
+  class Size {
+    constructor(width, height) {
+      assert.ok(Number.isInteger(width) && Number.isInteger(height));
+      this.width = width;
+      this.height = height;
+    }
+  }
+  const monitor = { scaleFactor: 1.5, workArea: { position: { x: 0, y: 0 }, size: { width: 1200, height: 900 } } };
+  const show = new Function("monitorFromPoint", "currentMonitor", "confineButtonWindowBoundsToWorkArea", "PhysicalSize", "PhysicalPosition", "invoke", compiled + ";return showAndFocus")(
+    async () => monitor, async () => monitor, bounds => bounds, Size,
+    class { constructor(x, y) { this.x = x; this.y = y; } }, async () => {}
+  );
+  let minimum;
+  const target = {
+    isMinimized: async () => false, outerPosition: async () => ({ x: 0, y: 0 }),
+    outerSize: async () => ({ width: 600, height: 600 }), innerSize: async () => ({ width: 600, height: 600 }),
+    setMinSize: async value => { minimum = value; }, setSize: async () => {}, setPosition: async () => {},
+    show: async () => {}, setFocus: async () => {}
+  };
+  await show(target, { label: "fixture", minimumWidth: 300, minimumHeight: 265 });
+  assert.equal(minimum.width, 450);
+  assert.equal(minimum.height, 398);
+});
+
 test("anchored installed pages choose a fitting side and stay in the monitor work area", () => {
   const source = readFileSync(join(frontendRoot, "src", "lib", "coreWindows.ts"), "utf8");
   const parsed = ts.createSourceFile("coreWindows.ts", source, ts.ScriptTarget.Latest, true);

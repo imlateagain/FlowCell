@@ -11,6 +11,8 @@ import { createButtonSourceIdentity } from "./.compiled-button-system/button/sta
 import { applyButtonSettingsFile, buildButtonSettingsFile, buttonSettingsPlacementKind, buttonSettingsPlacementLabel } from "./.compiled-button-system/button/state/buttonSettingsFile.js";
 import { buildButtonSettingsScopedDocument, applyButtonSettingsSavedScope } from "./.compiled-button-system/button/editor/buttonEditorSaveScopes.js";
 import { validateButtonStateDocument } from "./.compiled-button-system/button/state/buttonStateValidation.js";
+import { removePopoutButtons, forkToolsetPopout } from "./.compiled-button-system/button/editor/buttonEditorMembership.js";
+import { validateExactButtonLayoutGeometry } from "./.compiled-button-system/button/geometry/buttonGeometry.js";
 
 const editor = readFileSync(new URL("../src/button/editor/ButtonEditorPage.tsx", import.meta.url), "utf8");
 const derivation = editor.slice(editor.indexOf("const selectedSurface ="), editor.indexOf("const usesLogicalGridDefault ="));
@@ -145,6 +147,63 @@ function harness(base = fixture(), options = {}) {
     get canonical() { return canonical; },
     setCanonical(value) { canonical = structuredClone(value); } };
 }
+
+test("removing a popout button stays in the draft until settings are saved", async () => {
+  const h = harness();
+  const ids = h.sandbox.store.draft.surfaces[h.surfaceId].placementIds;
+  const removedId = ids[1];
+  Object.assign(h.sandbox, {
+    mainPageControlScope: false, selectedSetForSurface: new Set([removedId]),
+    removePopoutButtons, forkToolsetPopout, Set, window: { confirm: () => true }
+  });
+  const start = editor.indexOf("const removeSelectedButtons =");
+  const code = editor.slice(start, editor.indexOf("const importSource =", start)) + "\nglobalThis.remove = removeSelectedButtons;";
+  vm.runInNewContext(ts.transpileModule(code, { compilerOptions: { target: ts.ScriptTarget.ES2022 } }).outputText, h.sandbox);
+  await h.sandbox.remove();
+  assert.equal(h.saves.length, 0);
+  assert.ok(h.canonical.placements[removedId]);
+  assert.equal(h.sandbox.store.draft.placements[removedId], undefined);
+  await h.sandbox.saveSetup();
+  assert.equal(h.canonical.placements[removedId], undefined);
+  assert.equal(h.writes.at(-1).file.entries.length, 1);
+});
+
+test("a delayed resize after a placement is removed does not throw", () => {
+  const h = harness();
+  const id = h.document.surfaces[h.surfaceId].placementIds[0];
+  let update;
+  const sandbox = { store: { current: () => h.document, transact: callback => { update = callback; } },
+    useCallback: callback => callback, resolveIndependentOwnerPlacementId: () => null,
+    applyUniformSizeToSurface: () => {}, setMessage: () => {} };
+  const start = editor.indexOf("const updatePlacementRect =");
+  const code = editor.slice(start, editor.indexOf("const assignSizeToSelectedPlacement =", start)) + "\nglobalThis.resize = updatePlacementRect;";
+  vm.runInNewContext(ts.transpileModule(code, { compilerOptions: { target: ts.ScriptTarget.ES2022 } }).outputText, sandbox);
+  sandbox.resize(id, { x: 1, y: 2, width: 80, height: 40 });
+  const afterRemoval = structuredClone(h.document);
+  delete afterRemoval.placements[id];
+  assert.doesNotThrow(() => update(afterRemoval));
+});
+
+test("reorder commits a wider surface to the editor draft", () => {
+  const h = harness();
+  const draft = structuredClone(h.document);
+  const surface = draft.surfaces[h.surfaceId];
+  const ids = [...surface.placementIds];
+  const oldWidth = surface.width;
+  const placements = ids.map((id, index) => ({ id, zIndex: index, rect: {
+    x: index === 0 ? 0 : oldWidth, y: 0, width: 40, height: 20
+  } }));
+  const sandbox = { useCallback: callback => callback, validateExactButtonLayoutGeometry,
+    resolveIndependentOwnerPlacementId: () => null, setMessage: () => {},
+    store: { current: () => draft, transact: callback => callback(draft) } };
+  const start = editor.indexOf("const applyPlacementOrder =");
+  const code = editor.slice(start, editor.indexOf("const applyUniformSizeToSurface =", start)) + "\nglobalThis.apply = applyPlacementOrder;";
+  vm.runInNewContext(ts.transpileModule(code, { compilerOptions: { target: ts.ScriptTarget.ES2022 } }).outputText, sandbox);
+  assert.equal(sandbox.apply(h.surfaceId, ids, placements), true);
+  assert.equal(surface.width, oldWidth + 40);
+  assert.equal(draft.placements[ids[1]].x, oldWidth);
+  assert.equal(h.document.surfaces[h.surfaceId].width, oldWidth);
+});
 
 test("Pop-out Load starts at its saved file's folder after Save and after reopening", async () => {
   const h = harness(fixture(), { dialog: () => "C:/Custom/Popouts/Whole.json" });

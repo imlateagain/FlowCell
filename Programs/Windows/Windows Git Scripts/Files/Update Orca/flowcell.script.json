@@ -1,0 +1,8 @@
+{
+  "schemaVersion": 1,
+  "id": "windows.update-orca",
+  "label": "Update Orca",
+  "tooltip": "Update OrcaSlicer and reconnect FlowCell Orca launchers.",
+  "program": "Windows",
+  "source": "update_orca.ps1"
+}

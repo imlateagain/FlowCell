@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import ctypes
+import base64
 import hashlib
 import importlib
 import json
@@ -10,6 +11,7 @@ import re
 import subprocess
 import sys
 import tempfile
+import threading
 from ctypes import wintypes
 from pathlib import Path
 
@@ -34,6 +36,76 @@ SEARCH_PATTERNS = [
 DETACHED_PROCESS = 0x00000008
 CREATE_NEW_PROCESS_GROUP = 0x00000200
 CREATE_NO_WINDOW = 0x08000000
+
+# Orca uses custom wxWidgets controls. Only act when Windows accessibility
+# exposes the exact dialog, its checked Auto-Drop control, and the Yes action.
+_ORCA_MULTIPART_WATCHER = r'''
+$ErrorActionPreference = 'Stop'
+try {
+    Add-Type -AssemblyName UIAutomationClient, UIAutomationTypes
+    $root = [Windows.Automation.AutomationElement]::RootElement
+    $all = [Windows.Automation.Condition]::TrueCondition
+    $title = 'An object with multiple parts was detected'
+    $expected = $env:FLOWCELL_ORCA_EXECUTABLE
+    function Get-Dialogs {
+        foreach ($element in $root.FindAll([Windows.Automation.TreeScope]::Children, $all)) {
+            try {
+                if ($element.Current.Name -ne $title) { continue }
+                $process = Get-Process -Id $element.Current.ProcessId -ErrorAction Stop
+                if ($process.Path -and [string]::Equals($process.Path, $expected, [StringComparison]::OrdinalIgnoreCase)) { $element }
+            } catch { continue }
+        }
+    }
+    $existing = @{}
+    foreach ($dialog in @(Get-Dialogs)) { $existing[[string]::Join('.', $dialog.GetRuntimeId())] = $true }
+    [Console]::Out.WriteLine('READY')
+    [Console]::Out.Flush()
+    $until = [DateTime]::UtcNow.AddSeconds(90)
+    while ([DateTime]::UtcNow -lt $until) {
+        foreach ($dialog in @(Get-Dialogs)) {
+            try {
+                $id = [string]::Join('.', $dialog.GetRuntimeId())
+                if ($existing.ContainsKey($id)) { continue }
+                $nodes = $dialog.FindAll([Windows.Automation.TreeScope]::Descendants, $all)
+                $checkbox = @($nodes | Where-Object { $_.Current.Name -eq 'Auto-Drop' })
+                $yes = @($nodes | Where-Object { $_.Current.Name -eq 'Yes' })
+                if ($checkbox.Count -ne 1 -or $yes.Count -ne 1) { continue }
+                $toggle = $checkbox[0].GetCurrentPattern([Windows.Automation.TogglePattern]::Pattern)
+                if ($toggle.Current.ToggleState -ne [Windows.Automation.ToggleState]::On) { continue }
+                $invoke = $yes[0].GetCurrentPattern([Windows.Automation.InvokePattern]::Pattern)
+                $invoke.Invoke()
+                exit 0
+            } catch { continue }
+        }
+        Start-Sleep -Milliseconds 250
+    }
+} catch {
+    [Console]::Out.WriteLine('UNAVAILABLE')
+    [Console]::Out.Flush()
+}
+'''
+
+
+def _start_multipart_watcher(executable: Path):
+    if os.name != "nt" or not _is_orca_executable(executable):
+        return None
+    environment = os.environ.copy()
+    environment["FLOWCELL_ORCA_EXECUTABLE"] = str(executable)
+    command = base64.b64encode(_ORCA_MULTIPART_WATCHER.encode("utf-16le")).decode("ascii")
+    watcher = subprocess.Popen(
+        ["powershell.exe", "-NoProfile", "-NonInteractive", "-EncodedCommand", command],
+        env=environment, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
+        creationflags=CREATE_NO_WINDOW,
+    )
+    readiness = []
+    reader = threading.Thread(target=lambda: readiness.append(watcher.stdout.readline().strip()), daemon=True)
+    reader.start()
+    reader.join(timeout=5)
+    if not readiness or readiness[0] != b"READY":
+        watcher.terminate()
+        return None
+    watcher.stdout.close()
+    return watcher
 
 
 def _load_flowcell_bridge():
@@ -506,6 +578,14 @@ def _launch(executable: Path, exported_paths: list[str]) -> str:
     if os.name == "nt":
         creation_flags = DETACHED_PROCESS | CREATE_NEW_PROCESS_GROUP
 
+    watcher = None
+    if len(model_paths) > 1:
+        try:
+            watcher = _start_multipart_watcher(executable)
+        except Exception:
+            # Export and launch still work; Orca presents its normal prompt.
+            watcher = None
+
     try:
         subprocess.Popen(
             [str(executable), *[str(path) for path in model_paths]],
@@ -514,6 +594,8 @@ def _launch(executable: Path, exported_paths: list[str]) -> str:
             close_fds=True,
         )
     except Exception as exc:
+        if watcher is not None:
+            watcher.terminate()
         retained = ", ".join(str(path) for path in model_paths)
         raise ValueError(
             f"Failed to launch {SLICER_DISPLAY_NAME} at {executable}: {exc}. "

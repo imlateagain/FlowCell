@@ -64,6 +64,36 @@ def load_action_helpers(*names: str) -> dict:
 
 
 class SlicerLauncherTests(unittest.TestCase):
+    def test_orca_multi_file_starts_watcher_before_launch_and_single_file_does_not(self):
+        module = load_launcher("orca")
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            executable = root / "orca-slicer.exe"
+            files = [root / "one.stl", root / "two.stl"]
+            executable.touch()
+            for path in files:
+                path.touch()
+            calls = []
+            with mock.patch.object(module, "_start_multipart_watcher", side_effect=lambda _exe: calls.append("watch")), mock.patch.object(
+                module.subprocess, "Popen", side_effect=lambda *_args, **_kwargs: calls.append("launch")
+            ):
+                module._launch(executable, [str(path) for path in files])
+                self.assertEqual(calls, ["watch", "launch"])
+                calls.clear()
+                module._launch(executable, [str(files[0])])
+                self.assertEqual(calls, ["launch"])
+
+    def test_orca_watcher_failure_keeps_normal_export_launch(self):
+        module = load_launcher("orca")
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            files = [root / "one.stl", root / "two.stl"]
+            for path in files:
+                path.touch()
+            with mock.patch.object(module, "_start_multipart_watcher", side_effect=OSError("unavailable")), mock.patch.object(module.subprocess, "Popen") as launch:
+                module._launch(root / "orca-slicer.exe", [str(path) for path in files])
+            self.assertEqual(launch.call_count, 1)
+
     def test_cura_detection_selects_highest_installed_version(self):
         module = load_launcher("cura")
         with tempfile.TemporaryDirectory() as temporary:

@@ -339,8 +339,21 @@ test("Illustrator has one Layers panel with all layer actions", () => {
   assert.ok([...contributions, layerTreeContribution].every(({ panelName }) => panelName === "Layers"));
 });
 
+test("Live Child prompts and creates a named direct child of Live", () => {
+  const source = readActionSource("live-child").replace(/^\/\/@target illustrator\s*/m, "");
+  const children = [{ name: "Sky" }];
+  children.add = () => { const child = {}; children.push(child); return child; };
+  const live = { name: "Live", layers: children, visible: true, locked: false };
+  const document = { layers: [live] };
+  vm.runInNewContext(source, { app: { documents: [document], activeDocument: document }, prompt: () => "Sky" });
+  assert.equal(children[1].name, "Sky 2");
+  assert.equal(document.activeLayer, children[1]);
+  vm.runInNewContext(source, { app: { documents: [document], activeDocument: document }, prompt: () => null });
+  assert.equal(children.length, 2);
+});
+
 test("Layers actions resolve to unique, self-contained manifest packages", () => {
-  assert.equal(contributions.length, 21);
+  assert.equal(contributions.length, 22);
   assert.equal(new Set(contributions.map(({ id }) => id)).size, contributions.length);
   assert.equal(contributions.some(({ id }) => /\.(3d|copy-live)$/.test(id)), false);
   assert.equal(
@@ -751,7 +764,7 @@ test("New Sub requires exactly one target and creates a direct child", () => {
 
 test("Layer Tree is default-selected but never resurrected after deletion", () => {
   assert.ok(layerTreeContribution);
-  assert.equal(layerTreeContribution.version, "3.0.17");
+  assert.equal(layerTreeContribution.version, "3.0.19");
   assert.equal(layerTreeContribution.sourcePath, "Illustrator Git Scripts/LayersBuilder");
   assert.equal(layerTreeContribution.importKind, "script");
   assert.equal(layerTreeContribution.installOnAdd, true);

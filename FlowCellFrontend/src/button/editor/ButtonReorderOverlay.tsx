@@ -50,10 +50,12 @@ export function ButtonReorderOverlay({
       interaction.dragging = true;
       overlayRef.current?.classList.add("is-dragging");
     }
+    // The centered canvas can move as the preview grows to fit a longer row.
+    const canvasRect = overlayRef.current?.parentElement?.getBoundingClientRect();
     interaction.pendingRect = {
       ...interaction.startRect,
-      x: clientX - interaction.canvasLeft - interaction.pointerOffsetX,
-      y: clientY - interaction.canvasTop - interaction.pointerOffsetY
+      x: clientX - (canvasRect?.left ?? interaction.canvasLeft) - interaction.pointerOffsetX,
+      y: clientY - (canvasRect?.top ?? interaction.canvasTop) - interaction.pointerOffsetY
     };
     if (interaction.frameId !== null) return;
     interaction.frameId = window.requestAnimationFrame(() => {

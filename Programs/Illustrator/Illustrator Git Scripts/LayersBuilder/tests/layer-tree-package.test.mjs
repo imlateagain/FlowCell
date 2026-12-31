@@ -397,10 +397,12 @@ test("Layer Tree is an ordinary self-contained page-enabled script package", asy
   assert.deepEqual(page.assets, []);
   assert.deepEqual(page.window, {
     title: "Layer Tree",
-    width: 360,
+    width: 341,
     height: 640,
     minWidth: 300,
-    minHeight: 420
+    minHeight: 265,
+    frameless: true,
+    showInTaskbar: true
   });
   assert.deepEqual(page.capabilities, ["illustrator-layer-tree"]);
   assert.equal(page.ownerStateFormat, "flowcell.illustrator.layer-tree-state.v1");
@@ -411,6 +413,32 @@ test("Layer Tree is an ordinary self-contained page-enabled script package", asy
   assert.equal(page.config?.refreshEvent, page.refreshEvents[0]);
   assert.deepEqual(page.config?.refreshPanelNames, ["Layers"]);
   assert.ok(page.config?.strings && typeof page.config.strings === "object");
+});
+
+test("scan reads layer colors, artwork selection and bounded previews without editing artwork", async () => {
+  const source = await readText("layers.jsx");
+  const layer = mockLayer("Art", { color: { red: 79, green: 128, blue: 255 } });
+  const doc = mockDocument([layer]);
+  const path = mockPageItem(layer, "Line", { selected: true });
+  Object.assign(path, {
+    typename: "PathItem", geometricBounds: [0, 10, 10, 0],
+    pathPoints: [[0, 0], [10, 10]].map(anchor => ({ anchor, leftDirection: anchor, rightDirection: anchor }))
+  });
+  layer.hasSelectedArtwork = true;
+  const scan = () => runLayerTreeSource(source, doc, { op: "scan" }).tree[0];
+  const snapshot = scan();
+  assert.equal(snapshot.color, "#4f80ff");
+  assert.equal(snapshot.selection, "all");
+  assert.equal(snapshot.previewPath, "M0.5 15.5C0.5 15.5 15.5 0.5 15.5 0.5");
+  mockPageItem(layer, "Other");
+  assert.equal(scan().selection, "partial");
+  assert.equal(path.selected, true);
+  path.pathPoints = new Array(33);
+  layer.hasSelectedArtwork = false;
+  assert.equal(scan().selection, "partial");
+  assert.equal(scan().children[0].kind, "object");
+  assert.equal(scan().children[0].selection, "all");
+  assert.equal(scan().previewPath, "");
 });
 
 test("Layer Tree refresh invalidation accepts Layers only", async () => {
@@ -524,6 +552,9 @@ test("program actions cover every layers.jsx operation with fixed capability pay
       assert.deepEqual(action.responseSchema.required, ["ok", "active", "tree"]);
       assert.equal(action.responseSchema.properties.tree?.type, "array");
       assert.equal(action.responseSchema.properties.tree?.items?.additionalProperties, false);
+      for (const field of ["color", "selection", "previewPath", "previewFill"]) {
+        assert.equal(action.responseSchema.properties.tree.items.properties[field]?.type, "string");
+      }
     }
   }
 
@@ -1269,7 +1300,20 @@ test("duplicate prioritizes distinct selected-object owning layers over highligh
   assert.equal(document.layers.some((layer) => layer.name === "Fallback1"), false);
 });
 
-test("duplicate normalizes overlapping owners and rejects an empty target set", async () => {
+test("separate Dup Layer button prioritizes selected-object owning layers", async () => {
+  const source = await readFile(path.resolve(packageRoot, "../Layers Builder/dup-layer/layer-tree.jsx"), "utf8");
+  const selected = mockLayer("Selected");
+  mockPageItem(selected, "First item");
+  mockPageItem(selected, "Second item");
+  const highlighted = mockLayer("Highlighted");
+  const document = mockDocument([selected, highlighted]);
+  document.selection = [mockSelectedObject(selected)];
+  assert.equal(runDuplicateSource(source, document, { keys: ["1"] }).ok, true);
+  assert.deepEqual(document.layers.find((layer) => layer.name === "Selected1").pageItems.map((item) => item.name), ["First item", "Second item"]);
+  assert.equal(document.layers.some((layer) => layer.name === "Highlighted1"), false);
+});
+
+test("duplicate copies each overlapping owner and rejects an empty target set", async () => {
   const source = await readFile(jsxPath, "utf8");
   const child = mockLayer("Child");
   const parent = mockLayer("Parent", { children: [child] });
@@ -1277,7 +1321,8 @@ test("duplicate normalizes overlapping owners and rejects an empty target set", 
   document.selection = [mockSelectedObject(parent), mockSelectedObject(child)];
   assert.equal(runDuplicateSource(source, document).ok, true);
   assert.equal(document.layers.length, 2);
-  assert.equal(parent.layers.length, 1);
+  assert.equal(parent.layers.length, 2);
+  assert.equal(document.layers.find((layer) => layer.name === "Parent1").layers.length, 1);
   const empty = mockDocument([mockLayer("Untouched")]);
   assert.match(runDuplicateSource(source, empty).error, /Select Illustrator objects or highlight/);
   assert.equal(empty.layers.length, 1);

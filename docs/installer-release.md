@@ -135,8 +135,9 @@ so upgrading does not override a current-session OFF choice. The desktop icon is
 based on observed AutoHotkey processes; setup failures are reported by the installer.
 
 Source and existing portable runs retain their own backend-local state and
-sibling Programs folder. Their development backend does not register global
-shortcuts. Normal launch derives its role and roots from its own resources,
+sibling Programs folder. Their development backend registers only package-declared
+pass-through action shortcuts while its development frontend is open; other global
+shortcuts remain installed-only. Normal launch derives its role and roots from its own resources,
 discarding inherited roots from another FlowCell copy. Explicit environment
 overrides are available only to fixture definitions/tests. No ignored
 development data is migrated.

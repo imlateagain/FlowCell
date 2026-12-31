@@ -1,0 +1,8 @@
+{
+  "schemaVersion": 1,
+  "id": "plain-krita.files.sync-tablet-brushes",
+  "label": "Sync Tablet Brushes",
+  "tooltip": "Send new brushes from F:\\Brushes\\Tablet to the connected tablet Krita.",
+  "program": "Krita",
+  "source": "sync_brushes.ps1"
+}

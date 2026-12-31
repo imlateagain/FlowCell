@@ -19,7 +19,7 @@ const buildBridgeSource = new Function("installProgramUndoKeys", `${compiled}\nr
 const unknownOutcome = /FLOWCELL_THEME_OUTCOME_UNKNOWN:/;
 const settle = () => new Promise(resolve => setImmediate(resolve));
 
-function bridgeHarness() {
+function bridgeHarness(overrides = {}) {
   const messages = [];
   const listeners = new Map();
   const window = {
@@ -30,10 +30,11 @@ function bridgeHarness() {
   const descriptor = {
     pageId: "theme", programName: "Blender", label: "Theme", tooltip: "Theme controls",
     config: {}, assets: [], refreshEvents: [], themeContribution: null,
-    embeddedTheme: true, coreOwned: true
+    embeddedTheme: true, coreOwned: true, ...overrides
   };
   const context = vm.createContext({
     window,
+    document: { documentElement: { toggleAttribute() {} } },
     addEventListener(type, listener) {
       const handlers = listeners.get(type) ?? [];
       handlers.push(listener);
@@ -50,6 +51,12 @@ function bridgeHarness() {
     api: window.flowcellPage,
     messages,
     send,
+    dispatch(type, fields = {}) {
+      const event = { button: 0, detail: 1, preventDefault() { this.prevented = true; },
+        stopImmediatePropagation() { this.stopped = true; }, ...fields };
+      for (const listener of listeners.get(type) ?? []) listener(event);
+      return event;
+    },
     reply(request, result = null) {
       send({ type: "response", requestId: request.requestId, ok: true, result });
     },
@@ -57,6 +64,33 @@ function bridgeHarness() {
     themeResponse: requestId => messages.find(message => message.type === "theme-response" && message.requestId === requestId)
   };
 }
+
+test("standalone frameless page consumes Space-drag before row controls, including pre-held Space", () => {
+  const frame = { frameless: true, showInTaskbar: true };
+  const h = bridgeHarness({ embeddedTheme: false, window: frame });
+  const space = { code: "Space" };
+  assert.ok(!h.dispatch("keydown", { ...space, target: { closest: () => true } }).prevented);
+  assert.ok(!h.dispatch("pointerdown").stopped);
+  assert.ok(h.dispatch("keydown", space).prevented);
+  assert.ok(!h.dispatch("pointerdown", { button: 2 }).stopped);
+  assert.ok(h.dispatch("pointerdown").stopped);
+  h.dispatch("keyup", space);
+  assert.ok(h.dispatch("click").stopped);
+  assert.ok(!h.dispatch("pointerdown").stopped);
+  assert.ok(!h.dispatch("click").stopped);
+  h.send({ type: "space-drag", down: true, nonce: "wrong" });
+  assert.ok(!h.dispatch("pointerdown").stopped);
+  h.send({ type: "space-drag", down: true });
+  assert.ok(h.dispatch("pointerdown").stopped);
+  h.dispatch("blur");
+  assert.ok(!h.dispatch("pointerdown").stopped);
+  assert.equal(h.messages.filter(m => m.type === "start-drag").length, 2);
+  assert.equal(h.actions().length, 0);
+  for (const other of [bridgeHarness({ window: frame }), bridgeHarness({ embeddedTheme: false, window: { frameless: true } })]) {
+    assert.ok(!other.dispatch("keydown", space).prevented);
+    assert.ok(!other.dispatch("pointerdown").stopped);
+  }
+});
 
 test("cancelling before invocation skips the handler and permits a subsequent operation", async () => {
   const h = bridgeHarness();

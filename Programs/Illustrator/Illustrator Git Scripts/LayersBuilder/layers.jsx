@@ -218,10 +218,73 @@
         }
     }
 
+    function rgbHex(color) {
+        if (!color || !isFinite(color.red) || !isFinite(color.green) || !isFinite(color.blue)) return '';
+        function channel(value) {
+            return ('0' + Math.max(0, Math.min(255, Math.round(value))).toString(16)).slice(-2);
+        }
+        return '#' + channel(color.red) + channel(color.green) + channel(color.blue);
+    }
+
+    // Keep the read-only thumbnail work bounded even on very large drawings.
+    var previewPointsLeft = 512;
+    function previewPath(item) {
+        if (!item || item.typename !== 'PathItem' || item.hidden || item.guides) return '';
+        var points = item.pathPoints;
+        var count = points.length;
+        if (count < 2 || count > 32 || count > previewPointsLeft) return '';
+        previewPointsLeft -= count;
+        var bounds = item.geometricBounds;
+        var scale = 15 / Math.max(bounds[2] - bounds[0], bounds[1] - bounds[3]);
+        if (!isFinite(scale)) return '';
+        var cx = (bounds[0] + bounds[2]) / 2;
+        var cy = (bounds[1] + bounds[3]) / 2;
+        function xy(point) {
+            return (8 + (point[0] - cx) * scale).toFixed(1) + ' ' +
+                (8 - (point[1] - cy) * scale).toFixed(1);
+        }
+        var d = 'M' + xy(points[0].anchor);
+        var end = item.closed ? count : count - 1;
+        for (var i = 1; i <= end; i += 1) {
+            var next = points[i % count];
+            d += 'C' + xy(points[i - 1].rightDirection) + ' ' + xy(next.leftDirection) + ' ' + xy(next.anchor);
+        }
+        return item.closed ? d + 'Z' : d;
+    }
+
     function nodeJson(layer, key, depth) {
         var children = [];
         for (var j = 0; j < layer.layers.length; j += 1) {
             children.push(nodeJson(layer.layers[j], key + '.' + j, depth + 1));
+        }
+        var directItems = directPageItems(layer);
+        var objectLayerColor = '';
+        try { objectLayerColor = rgbHex(layer.color); } catch (objectColorError) {}
+        for (var objectIndex = 0; objectIndex < directItems.length; objectIndex += 1) {
+            var object = directItems[objectIndex];
+            var objectType = String(object.typename || 'Object');
+            var objectName = '';
+            var objectSelected = false;
+            var objectHidden = false;
+            var objectLocked = false;
+            var objectPreview = '';
+            try { objectName = String(object.name || ''); } catch (objectNameError) {}
+            try { objectSelected = object.selected === true; } catch (objectSelectionError) {}
+            try { objectHidden = object.hidden === true; } catch (objectHiddenError) {}
+            try { objectLocked = object.locked === true; } catch (objectLockError) {}
+            try { objectPreview = previewPath(object); } catch (objectPreviewError) {}
+            if (!objectName) objectName = '<' + (objectType === 'PathItem' ? 'Path' : objectType.replace(/Item$/, '')) + '>';
+            children.push('{' +
+                '"key":' + jsonString(key + '.object-' + objectIndex) + ',' +
+                '"name":' + jsonString(objectName) + ',' +
+                '"kind":"object",' +
+                '"color":' + jsonString(objectLayerColor) + ',' +
+                '"selection":' + jsonString(objectSelected ? 'all' : '') + ',' +
+                '"previewPath":' + jsonString(objectPreview) + ',' +
+                '"locked":' + (objectLocked ? 'true' : 'false') + ',' +
+                '"hidden":' + (objectHidden ? 'true' : 'false') + ',' +
+                '"depth":' + (depth + 1) + ',' +
+                '"itemCount":0,"children":[]}');
         }
         var itemCount = 0;
         try {
@@ -229,9 +292,35 @@
         } catch (e) {
             itemCount = 0;
         }
+        var color = '';
+        var selection = '';
+        var path = '';
+        var fill = '';
+        try { color = rgbHex(layer.color); } catch (colorError) {}
+        try {
+            var selected = 0;
+            for (var selectedIndex = 0; selectedIndex < itemCount; selectedIndex += 1) {
+                if (layer.pageItems[selectedIndex].selected) selected += 1;
+            }
+            if (selected || layer.hasSelectedArtwork) {
+                selection = 'partial';
+                if (itemCount && selected === itemCount) selection = 'all';
+            }
+        } catch (selectionError) {}
+        try {
+            if (itemCount && previewPointsLeft) {
+                var item = layer.pageItems[0];
+                path = previewPath(item);
+                if (path && item.filled) fill = rgbHex(item.fillColor);
+            }
+        } catch (previewError) {}
         return '{' +
             '"key":' + jsonString(key) + ',' +
             '"name":' + jsonString(layer.name) + ',' +
+            '"color":' + jsonString(color) + ',' +
+            '"selection":' + jsonString(selection) + ',' +
+            '"previewPath":' + jsonString(path) + ',' +
+            '"previewFill":' + jsonString(fill) + ',' +
             '"locked":' + (layer.locked ? 'true' : 'false') + ',' +
             '"hidden":' + (layer.visible ? 'false' : 'true') + ',' +
             '"depth":' + depth + ',' +
@@ -966,7 +1055,10 @@
                 restoreLayerStates(deleteStates);
             }
         } else if (op === 'duplicate') {
-            var dupTargets = selectedOrHighlightedLayerTargets(args.keys);
+            var selectedDupKeys = selectedObjectLayerKeys();
+            var dupTargets = selectedDupKeys.length ? resolvedLayerTargets(selectedDupKeys) : selectedOrHighlightedLayerTargets(args.keys);
+            // Copy parents before selected children so the parent copy reflects the original tree.
+            dupTargets.sort(function (a, b) { return a.key.split('.').length - b.key.split('.').length; });
             var duplicateStates = [];
             var duplicateItemStates = [];
             var duplicateItems = [];

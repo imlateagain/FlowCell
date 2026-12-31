@@ -667,6 +667,48 @@
       "installOnAdd": true
     },
     {
+      "id": "plain-krita.files.sync-brushes",
+      "version": "1.1.0",
+      "panelName": "Files",
+      "sourcePath": "Krita Git Scripts/Files/Sync Brushes",
+      "importKind": "script",
+      "displayLabel": "Sync All Brushes",
+      "sourceKind": "script",
+      "required": false,
+      "dependencies": [],
+      "installEffects": ["Add new brushes from F:\\Brushes\\PC to desktop Krita and from F:\\Brushes\\Tablet to connected tablet Krita."],
+      "installIfMissing": true,
+      "installOnAdd": true
+    },
+    {
+      "id": "plain-krita.files.sync-pc-brushes",
+      "version": "1.0.0",
+      "panelName": "Files",
+      "sourcePath": "Krita Git Scripts/Files/Sync PC Brushes",
+      "importKind": "script",
+      "displayLabel": "Sync PC Brushes",
+      "sourceKind": "script",
+      "required": false,
+      "dependencies": [],
+      "installEffects": ["Add new brushes from F:\\Brushes\\PC to the Stencil and regular Krita on this PC."],
+      "installIfMissing": true,
+      "installOnAdd": true
+    },
+    {
+      "id": "plain-krita.files.sync-tablet-brushes",
+      "version": "1.0.0",
+      "panelName": "Files",
+      "sourcePath": "Krita Git Scripts/Files/Sync Tablet Brushes",
+      "importKind": "script",
+      "displayLabel": "Sync Tablet Brushes",
+      "sourceKind": "script",
+      "required": false,
+      "dependencies": [],
+      "installEffects": ["Send new brushes from F:\\Brushes\\Tablet to connected tablet Krita."],
+      "installIfMissing": true,
+      "installOnAdd": true
+    },
+    {
       "id": "plain-krita.update-git-scripts",
       "version": "1.0.1",
       "panelName": "Files",

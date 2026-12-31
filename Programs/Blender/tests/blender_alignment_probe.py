@@ -141,16 +141,32 @@ def main() -> None:
     _assert_vector(other.matrix_world.translation - mover.matrix_world.translation, relative)
     assert _matrix_values(active) == active_before
     other.select_set(False)
-    # Separate Min and Max stay fixed, including repeated clicks.
+    # X/Y edges remain fixed. Z buttons alternate between named and opposite edges.
     for axis, index in zip("xyz", range(3)):
         for mode in ("min", "max"):
-            for repeat in range(3):
+            mover.matrix_world.translation = Vector((100, 100, 100))
+            bpy.context.view_layer.update()
+            expected = mode
+            for repeat in range(4):
                 response = alignment.run_flowcell_action(bpy.context, {"command": axis + "_" + mode})
                 bpy.context.view_layer.update()
                 lo, hi = alignment._alignment_bounds(mover)
                 alo, ahi = alignment._alignment_bounds(active)
-                assert abs((lo if mode == "min" else hi)[index] - (alo if mode == "min" else ahi)[index]) < 1e-6
+                assert abs((lo if expected == "min" else hi)[index] - (alo if expected == "min" else ahi)[index]) < 1e-6, (axis, mode, repeat, expected)
                 assert response["fieldPatch"] == {}
+                if axis == "z":
+                    expected = "max" if expected == "min" else "min"
+            if axis == "z":
+                # Starting at the named extreme must toggle on the first click too.
+                mover.matrix_world.translation = Vector((100, 100, 100))
+                bpy.context.view_layer.update()
+                alignment.run_flowcell_action(bpy.context, {"command": axis + "_" + mode})
+                bpy.context.view_layer.update()
+                alignment.run_flowcell_action(bpy.context, {"command": axis + "_" + mode})
+                bpy.context.view_layer.update()
+                lo, hi = alignment._alignment_bounds(mover)
+                alo, ahi = alignment._alignment_bounds(active)
+                assert abs((hi if mode == "min" else lo)[index] - (ahi if mode == "min" else alo)[index]) < 1e-6
     # Surface is an immediate opposite-face action and alternates without latching.
     for axis, index in zip("xyz", range(3)):
         mover.matrix_world.translation = Vector((100, 100, 100))

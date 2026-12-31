@@ -443,11 +443,18 @@ try:
     mover, anchor = bpy.data.objects["Mover"], bpy.data.objects["Anchor"]
     anchor.location.z = reference + 1
     bpy.context.view_layer.update()
-    before = state()
-    checked_action({"command": "z_min"}, "zero fixed-side already at pin")
-    assert_state(before, "zero fixed-side no-op must not expand")
+    checked_action({"command": "z_min"}, "zero fixed-side toggles to opposite edge")
+    mover, anchor = bpy.data.objects["Mover"], bpy.data.objects["Anchor"]
+    lo, hi = bounds(mover)
+    anchor_lo, anchor_hi = bounds(anchor)
+    close(hi.z, anchor_hi.z, "zero fixed-side toggle aligns maximum")
+    close(lo.z, reference, "zero fixed-side toggle keeps pin")
     additional_cases += 1
 
+    # Collapse again so the baseline-reset case still starts from zero scale.
+    anchor.location.z = reference - 1
+    bpy.context.view_layer.update()
+    checked_action({"command": "z_max"}, "collapse before baseline reset")
     mover, anchor = bpy.data.objects["Mover"], bpy.data.objects["Anchor"]
     select([mover], mover)
     command("baseline")

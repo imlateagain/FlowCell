@@ -86,7 +86,7 @@ export function ensureRegularPopout(
 ): RegularButtonPopoutUnit {
   const eligible = [...new Map(
     buttons
-      .filter((button) => button.role === "single-script" && Boolean(button.sourceIdentity))
+      .filter((button) => ["single-script", "tool-set-owner"].includes(button.role) && Boolean(button.sourceIdentity))
       .filter((button) => button.metadata.themeContributionOnly !== true)
       .map((button) => [button.id.trim(), button] as const)
   ).values()];
@@ -151,9 +151,12 @@ export function regularPanelButtons(
   if (!identity) return [];
   const [program, panel] = canonicalSourceIdentity(identity);
   const candidates = Object.values(document.buttons).filter((button) => {
-    if (button.role !== "single-script" || !button.sourceIdentity || button.metadata.themeContributionOnly === true) return false;
+    if (!["single-script", "tool-set-owner"].includes(button.role) || !button.sourceIdentity || button.metadata.themeContributionOnly === true) return false;
     const [candidateProgram, candidatePanel] = canonicalSourceIdentity(button.sourceIdentity);
-    return candidateProgram === program && candidatePanel === panel;
+    return candidateProgram === program && candidatePanel === panel &&
+      Object.values(document.placements).some((placement) =>
+        placement.buttonId === button.id && document.surfaces[placement.surfaceId]?.kind === "panel"
+      );
   });
   const mainPlacement = (id: string) => Object.values(document.placements).find((placement) =>
     placement.buttonId === id && document.surfaces[placement.surfaceId]?.kind === "panel"
